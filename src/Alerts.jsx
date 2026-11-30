@@ -1,0 +1,83 @@
+import { parents, callsFor } from './data.js'
+import { useLang } from './i18n.jsx'
+import { Avatar, Icon, kindOf } from './ui.jsx'
+
+export default function Alerts({ alerts, setHandled, justHandled }) {
+  const L = useLang()
+  const { t, pick, n, day, clock, short } = L
+  const open = alerts.filter((a) => a.open)
+  const done = alerts.filter((a) => !a.open)
+
+  return (
+    <div className="column">
+      <header className="title tight">
+        <div>
+          <h1 className="page-title">{t('alerts')}</h1>
+          <p className="sub">{t('alertsSub', { o: n(open.length), h: n(done.length) })}</p>
+        </div>
+      </header>
+
+      <h2 className="section-h">{t('needsYouNow')}</h2>
+      {open.length === 0 && <p className="empty">{t('noOpen')}</p>}
+      {justHandled && (
+        <div className="toast" role="status">
+          <span>{t('handledNote')}</span>
+          <button className="card-link" onClick={() => setHandled(justHandled, false)}>{t('undo')}</button>
+        </div>
+      )}
+      {open.map((a) => {
+        const recent = callsFor(a.pid).slice(-7)
+        return (
+          <article key={a.id} className="panel alert">
+            <div>
+              <div className="lane-head" style={{ marginBottom: 8 }}>
+                <Avatar pid={a.pid} size="lg" />
+                <div>
+                  <h3>{pick(parents[a.pid].call)}: {pick(a.title)}</h3>
+                  <p className="when num">{day(a.date)} · {clock(a.time)}</p>
+                </div>
+              </div>
+              <p className="body">{pick(a.detail)}</p>
+              <div className="mini-strip" aria-label={L.lang === 'bn' ? 'গত ৭ দিন' : 'Last 7 days'}>
+                {recent.map((c) => <span key={c.id} className={`k-${kindOf(c)}`} title={short(c.date)} />)}
+                <em>{L.lang === 'bn' ? 'গত ৭ দিন' : 'Last 7 days'}</em>
+              </div>
+              <p className="sent">{pick(a.sent)}</p>
+            </div>
+            <div className="acts">
+              <a className="btn primary" href="tel:+8801700000000"><Icon.phone />{L.lang === 'bn' ? `${pick(parents[a.pid].call)}কে ফোন দিন` : `Call ${pick(parents[a.pid].call)}`}</a>
+              <a className="btn" href="tel:+8801800000000">{t('askRafiq')}</a>
+              <a className="btn" href={`#/calls/${a.callId}`}>{t('seeCall')}</a>
+              <button className="btn" onClick={() => setHandled(a.id, true)}>{t('markHandled')}</button>
+            </div>
+          </article>
+        )
+      })}
+
+      <h2 className="section-h">{t('handledThisMonth')}</h2>
+      <div className="grid">
+        {done.map((a) => (
+          <article key={a.id} className={`panel alert done ${done.length % 3 === 0 ? 's4' : 's6'}`}>
+            <div>
+              <div className="lane-head" style={{ marginBottom: 4 }}>
+                <Avatar pid={a.pid} />
+                <div>
+                  <h3 style={{ fontSize: 15, lineHeight: '22px' }}>{pick(parents[a.pid].call)}: {pick(a.title)}</h3>
+                  <p className="when num">{day(a.date)} · {clock(a.time)}</p>
+                </div>
+              </div>
+              <p className="body">{pick(a.detail)}</p>
+              {(
+                <div className="resolution">
+                  <small>{pick(a.by) || (L.lang === 'bn' ? 'আপনি দেখেছেন' : 'Handled by you')}</small>
+                  {pick(a.handled) || (L.lang === 'bn' ? 'আপনি সমাধান হিসেবে চিহ্নিত করেছেন।' : 'You marked this as handled.')}
+                </div>
+              )}
+              <p className="foot"><a className="card-link" href={`#/calls/${a.callId}`}>{t('seeCall')}<Icon.chevron /></a></p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  )
+}
