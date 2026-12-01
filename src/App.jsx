@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
-import { alerts as seedAlerts, family } from './data.js'
+import { alerts as seedAlerts, family, carePlan } from './data.js'
 import { LangContext, useLang } from './i18n.jsx'
 import { Icon, Mark } from './ui.jsx'
 import Today from './Today.jsx'
 import { CallList, CallDetail } from './Calls.jsx'
 import Alerts from './Alerts.jsx'
 import CarePlan from './CarePlan.jsx'
+import Insights from './Insights.jsx'
+import Setup from './Setup.jsx'
 
 const parse = () => {
   const h = location.hash.replace(/^#\/?/, '')
   const [a, b] = h.split('/')
   if (a === 'calls' && b) return { view: 'call', id: b }
-  if (['calls', 'alerts', 'plan'].includes(a)) return { view: a }
+  if (['calls', 'alerts', 'plan', 'insights', 'setup'].includes(a)) return { view: a }
   return { view: 'today' }
 }
 
@@ -24,6 +26,7 @@ export default function App() {
   const [route, setRoute] = useState(parse)
   const [alerts, setAlerts] = useState(seedAlerts)
   const [justHandled, setJustHandled] = useState(null)
+  const [plan, setPlan] = useState(carePlan) // in memory only: a reload starts from the sample family
 
   useEffect(() => {
     const on = () => { setRoute(parse()); window.scrollTo(0, 0) }
@@ -43,11 +46,13 @@ export default function App() {
   return (
     <LangContext.Provider value={{ lang, setLang }}>
       <Shell route={route} alerts={alerts}>
-        {route.view === 'today' && <Today alerts={alerts} />}
-        {route.view === 'calls' && <CallList />}
-        {route.view === 'call' && <CallDetail id={route.id} />}
+        {route.view === 'today' && <Today alerts={alerts} plan={plan} />}
+        {route.view === 'calls' && <CallList plan={plan} />}
+        {route.view === 'call' && <CallDetail id={route.id} plan={plan} />}
         {route.view === 'alerts' && <Alerts alerts={alerts} setHandled={setHandled} justHandled={justHandled} />}
-        {route.view === 'plan' && <CarePlan />}
+        {route.view === 'plan' && <CarePlan plan={plan} setPlan={setPlan} />}
+        {route.view === 'insights' && <Insights />}
+        {route.view === 'setup' && <Setup plan={plan} setPlan={setPlan} />}
       </Shell>
     </LangContext.Provider>
   )
@@ -63,7 +68,9 @@ function Shell({ route, alerts, children }) {
     { href: '#/', view: ['today'], label: t('today'), icon: Icon.today },
     { href: '#/calls', view: ['calls', 'call'], label: t('calls'), icon: Icon.calls },
     { href: '#/alerts', view: ['alerts'], label: t('alerts'), icon: Icon.alerts, count: openCount },
+    { href: '#/insights', view: ['insights'], label: t('insights'), icon: Icon.insights },
     { href: '#/plan', view: ['plan'], label: t('carePlan'), icon: Icon.plan },
+    { href: '#/setup', view: ['setup'], label: t('setup'), icon: Icon.setup },
   ]
   const current = items.find((i) => i.view.includes(route.view))
   return (

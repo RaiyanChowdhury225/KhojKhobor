@@ -52,15 +52,29 @@ export const parents = {
 }
 export const parentIds = ['amma', 'abba']
 
+// when a dose is due; setup offers exactly these
+export const WHEN = {
+  morning: { en: 'Morning', bn: 'সকালে' },
+  afterBreakfast: { en: 'After breakfast', bn: 'নাস্তার পরে' },
+  afterLunch: { en: 'After lunch', bn: 'দুপুরের খাবারের পরে' },
+  afterDinner: { en: 'After dinner', bn: 'রাতের খাবারের পরে' },
+  night: { en: 'Night', bn: 'রাতে' },
+}
+export const isNightDose = (m) => m.when === 'night' || m.when === 'afterDinner'
+// name is always drug + dose, so the two can never disagree
+export const med = (id, drug, dose, forWhat, when) => ({ id, drug, dose, name: dose ? `${drug} ${dose}` : drug, for: forWhat, when })
+
+const DIABETES = { en: 'Diabetes', bn: 'ডায়াবেটিস' }
+const PRESSURE = { en: 'Blood pressure', bn: 'প্রেশার' }
 export const medicines = {
   amma: [
-    { id: 'metformin-am', name: 'Metformin 500 mg', for: { en: 'Diabetes', bn: 'ডায়াবেটিস' }, when: { en: 'After breakfast', bn: 'নাস্তার পরে' } },
-    { id: 'calcium', name: 'Calcium + D3', for: { en: 'Bones', bn: 'হাড়' }, when: { en: 'After lunch', bn: 'দুপুরের খাবারের পরে' } },
-    { id: 'metformin-pm', name: 'Metformin 500 mg', for: { en: 'Diabetes', bn: 'ডায়াবেটিস' }, when: { en: 'After dinner', bn: 'রাতের খাবারের পরে' } },
+    med('metformin-am', 'Metformin', '500 mg', DIABETES, 'afterBreakfast'),
+    med('calcium', 'Calcium + D3', '', { en: 'Bones', bn: 'হাড়' }, 'afterLunch'),
+    med('metformin-pm', 'Metformin', '500 mg', DIABETES, 'afterDinner'),
   ],
   abba: [
-    { id: 'losartan', name: 'Losartan 50 mg', for: { en: 'Blood pressure', bn: 'প্রেশার' }, when: { en: 'Morning', bn: 'সকালে' } },
-    { id: 'amlodipine', name: 'Amlodipine 5 mg', for: { en: 'Blood pressure', bn: 'প্রেশার' }, when: { en: 'Night', bn: 'রাতে' } },
+    med('losartan', 'Losartan', '50 mg', PRESSURE, 'morning'),
+    med('amlodipine', 'Amlodipine', '5 mg', PRESSURE, 'night'),
   ],
 }
 
@@ -85,12 +99,11 @@ const MISSED = { amma: { '2026-11-12': ['calcium'] }, abba: { '2026-11-28': ['am
 const CONCERN = {
   abba: { '2026-11-09': { en: 'Felt dizzy when he stood up', bn: 'উঠে দাঁড়ালে মাথা ঘুরেছে' }, '2026-11-30': { en: 'Head feels heavy', bn: 'মাথা ভার ভার লাগে' } },
 }
-const DELAY = { abba: { '2026-11-09': 1.5, '2026-11-28': 2.1, '2026-11-29': 2.3, '2026-11-30': 2.4 } }
 const SLEEP = { abba: { '2026-11-29': 5, '2026-11-30': 4.5 } }
 const PAIN = { amma: { '2026-11-30': 5 } }
 const MOOD = { amma: { '2026-11-30': 'cheerful' }, abba: { '2026-11-28': 'tired', '2026-11-29': 'tired', '2026-11-30': 'tired', '2026-11-09': 'low' } }
 const MEAL = { amma: { '2026-11-30': { en: 'Roti and egg', bn: 'রুটি আর ডিম' } }, abba: { '2026-11-30': { en: 'Roti and dal', bn: 'রুটি আর ডাল' } } }
-const LENGTH = { amma: { '2026-11-30': 228 }, abba: { '2026-11-30': 192 } }
+const LENGTH = { amma: { '2026-11-30': 228 }, abba: { '2026-11-29': 96, '2026-11-30': 192 } } // 29 Nov: a short, tired call
 const TIME = { amma: { '2026-11-30': 9 * 60 + 32 }, abba: { '2026-11-30': 9 * 60 + 41 } }
 
 function makeCall(pid, i) {
@@ -98,7 +111,7 @@ function makeCall(pid, i) {
   const id = `${pid}-${date}`
   const base = pid === 'amma' ? schedule.time : schedule.time + 8
   if ((NO_ANSWER[pid] || []).includes(date)) {
-    return { id, pid, date, answered: false, tries: 1 + schedule.retries, time: base, length: 0, doses: null, pain: null, mood: null, sleep: null, meal: null, delay: null, concern: null }
+    return { id, pid, date, answered: false, tries: 1 + schedule.retries, time: base, length: 0, doses: null, pain: null, mood: null, sleep: null, meal: null, concern: null }
   }
   const missed = MISSED[pid]?.[date] || []
   const doses = medicines[pid].map((m) => ({ med: m.id, taken: !missed.includes(m.id) }))
@@ -106,39 +119,22 @@ function makeCall(pid, i) {
   const length = LENGTH[pid]?.[date] ?? Math.round(between(150, 230))
   const pain = PAIN[pid]?.[date] ?? (pid === 'amma' ? Math.round(between(2, 3.4)) : Math.round(between(0, 1.4)))
   const sleep = SLEEP[pid]?.[date] ?? Math.round(between(6, 7.5) * 2) / 2
-  const delay = DELAY[pid]?.[date] ?? round1(pid === 'amma' ? between(0.9, 1.3) : between(1.0, 1.4))
+  rand() // this draw once set an answer delay; kept so every other sample value stays as it was
   const mood = MOOD[pid]?.[date] ?? (pid === 'amma' ? (rand() < 0.75 ? 'cheerful' : 'calm') : rand() < 0.6 ? 'calm' : 'cheerful')
   const pickMeal = MEALS[pid][Math.floor(rand() * MEALS[pid].length)]
   const meal = MEAL[pid]?.[date] ?? pickMeal
-  return { id, pid, date, answered: true, tries: 1, time, length, doses, pain, mood, sleep, meal, delay, concern: CONCERN[pid]?.[date] || null }
+  return { id, pid, date, answered: true, tries: 1, time, length, doses, pain, mood, sleep, meal, concern: CONCERN[pid]?.[date] || null }
 }
 
 export const calls = []
 for (let i = 0; i < DAYS; i++) for (const pid of parentIds) calls.push(makeCall(pid, i))
 
-// Abba's normal: his first 14 answered calls
-const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length
-const sd = (a) => Math.sqrt(mean(a.map((v) => (v - mean(a)) ** 2)))
-export const baseline = {}
-for (const pid of parentIds) {
-  const first = calls.filter((c) => c.pid === pid && c.answered).slice(0, 14).map((c) => c.delay)
-  const m = mean(first), s = sd(first)
-  baseline[pid] = { mean: round1(m), sd: Math.round(s * 100) / 100, limit: round1(m + 2.5 * s) }
-}
-
 export const dosesTaken = (c) => (c.doses ? c.doses.filter((d) => d.taken).length : 0)
 export const dosesDue = (c) => (c.doses ? c.doses.length : 0)
-
-export function statusOf(c) {
-  if (!c.answered) return 'noanswer'
-  if (dosesTaken(c) < dosesDue(c) || c.concern || c.delay > baseline[c.pid].limit) return 'attention'
-  return 'fine'
-}
-for (const c of calls) c.status = statusOf(c)
+const mean = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0)
 
 export const callsFor = (pid) => calls.filter((c) => c.pid === pid)
 export const todayCall = (pid) => calls.find((c) => c.pid === pid && c.date === TODAY)
-export const usualPain = (pid) => Math.round(mean(callsFor(pid).filter((c) => c.answered && c.date !== TODAY).map((c) => c.pain)))
 
 // counts for the home screen, from the rows
 const lastN = (n) => calls.filter((c) => c.date > isoOf(DAYS - 1 - n))
@@ -166,8 +162,8 @@ export const alerts = [
     id: 'al-3', pid: 'abba', date: '2026-11-30', time: 9 * 60 + 45, open: true, callId: 'abba-2026-11-30',
     title: { en: 'No night pressure tablet for 3 days', bn: '৩ দিন রাতের প্রেশারের ওষুধ খাননি' },
     detail: {
-      en: 'Abba has not taken his Amlodipine 5 mg since Friday night. He says the strip ran out and he has not been to the bazar. He is also answering more slowly than his normal and says his head feels heavy.',
-      bn: 'শুক্রবার রাত থেকে আব্বা অ্যামলোডিপিন ৫ মি.গ্রা. খাননি। তিনি বলছেন ওষুধের পাতা শেষ, বাজারে যাওয়া হয়নি। স্বাভাবিকের চেয়ে ধীরে উত্তর দিচ্ছেন, আর বলছেন মাথা ভার ভার লাগে।',
+      en: 'Abba has not taken his Amlodipine 5 mg since Friday night. He says the strip ran out and he has not been to the bazar. He also says he slept badly and his head feels heavy.',
+      bn: 'শুক্রবার রাত থেকে আব্বা অ্যামলোডিপিন ৫ মি.গ্রা. খাননি। তিনি বলছেন ওষুধের পাতা শেষ, বাজারে যাওয়া হয়নি। আরও বলছেন ঘুম ভালো হয়নি, মাথা ভার ভার লাগে।',
     },
     sent: { en: 'Sent to Tanvir (WhatsApp) and Nusrat (SMS) at 9:45', bn: 'সকাল ৯:৪৫-এ তানভীর (হোয়াটসঅ্যাপ) ও নুসরাতকে (এসএমএস) পাঠানো হয়েছে' },
   },
@@ -238,9 +234,11 @@ export function transcriptFor(c) {
   const meds = medicines[c.pid]
   const lines = [
     T('kk', `আসসালামু আলাইকুম ${p.call.bn}, খোঁজখবর থেকে বলছি। কেমন আছেন?`, `Assalamu alaikum, ${p.call.en}. This is KhojKhobor. How are you?`),
-    T('p', c.mood === 'low' ? 'ভালো না মা, একটু খারাপ লাগছে।' : 'আলহামদুলিল্লাহ, ভালো আছি।', c.mood === 'low' ? 'Not so good, ma. I feel a bit unwell.' : 'Alhamdulillah, I’m well.'),
+    c.mood === 'low' ? T('p', 'ভালো না মা, একটু খারাপ লাগছে।', 'Not so good, ma. I feel a bit unwell.')
+      : c.mood === 'tired' ? T('p', 'আছি, তবে একটু ক্লান্ত লাগছে।', 'I’m all right, but a little tired.')
+        : T('p', 'আলহামদুলিল্লাহ, ভালো আছি।', 'Alhamdulillah, I’m well.'),
     T('kk', 'ওষুধগুলো ঠিকমতো খেয়েছেন?', 'Did you take your medicines?'),
-    T('p', dosesTaken(c) === dosesDue(c) ? 'হ্যাঁ, সবগুলো খেয়েছি।' : `${meds.filter((m) => !c.doses.find((d) => d.med === m.id).taken).map((m) => m.name.split(' ')[0]).join(', ')} খাওয়া হয়নি।`, dosesTaken(c) === dosesDue(c) ? 'Yes, all of them.' : `I missed the ${meds.filter((m) => !c.doses.find((d) => d.med === m.id).taken).map((m) => m.name.split(' ')[0]).join(', ')}.`),
+    T('p', dosesTaken(c) === dosesDue(c) ? 'হ্যাঁ, সবগুলো খেয়েছি।' : `${meds.filter((m) => !c.doses.find((d) => d.med === m.id).taken).map((m) => m.drug).join(', ')} খাওয়া হয়নি।`, dosesTaken(c) === dosesDue(c) ? 'Yes, all of them.' : `I missed the ${meds.filter((m) => !c.doses.find((d) => d.med === m.id).taken).map((m) => m.drug).join(', ')}.`),
     T('kk', 'নাস্তায় কী খেলেন?', 'What did you have for breakfast?'),
     T('p', `${c.meal.bn}।`, `${c.meal.en}.`),
   ]
@@ -249,11 +247,185 @@ export function transcriptFor(c) {
   return lines
 }
 
+// ---------- the health signals: doses, answering, call length, and the parent's own words ----------
+
+// each parent's usual: the mean of their first 14 answered calls
+export const baseline = {}
+for (const pid of parentIds) {
+  const first = calls.filter((c) => c.pid === pid && c.answered).slice(0, 14)
+  baseline[pid] = { pain: Math.round(mean(first.map((c) => c.pain))), length: Math.round(mean(first.map((c) => c.length))) }
+}
+export const usualPain = (pid) => baseline[pid].pain
+export const PAIN_HIGH = 3 // points above the parent's usual that count as high pain
+export const SHORT_CALL = 0.6 // a call under 60% of the usual length counts as much shorter
+export const painHigh = (c) => c.answered && c.pain >= baseline[c.pid].pain + PAIN_HIGH
+export const callShort = (c) => c.answered && c.length < baseline[c.pid].length * SHORT_CALL
+
+// words picked out of what the parent said: pain words, mood words and worrying words
+// shortcut: a fixed list of Bangla phrases matched in the transcript; a real system would need a proper language model
+const LEXICON = [
+  { re: /ব্যথা/, kind: 'pain', label: { en: 'pain', bn: 'ব্যথা' } },
+  { re: /মাথা\S* (একটু )?ভার/, kind: 'worry', label: { en: 'head feels heavy', bn: 'মাথা ভার' } },
+  { re: /মাথা ঘুর/, kind: 'worry', label: { en: 'dizzy', bn: 'মাথা ঘোরা' } },
+  { re: /পাতা শেষ|ওষুধ শেষ/, kind: 'worry', label: { en: 'medicine ran out', bn: 'ওষুধ শেষ' } },
+  { re: /খারাপ লাগছে|ভালো না/, kind: 'mood', label: { en: 'feels unwell', bn: 'খারাপ লাগছে' } },
+  { re: /ক্লান্ত/, kind: 'mood', label: { en: 'tired', bn: 'ক্লান্ত' } },
+  { re: /ঘুম ভালো হয়নি/, kind: 'mood', label: { en: 'slept badly', bn: 'ঘুম ভালো হয়নি' } },
+]
+export function wordsOf(c) {
+  const out = []
+  for (const line of transcriptFor(c)) {
+    if (line.who !== 'p') continue
+    for (const w of LEXICON) if (w.re.test(line.bn) && !out.some((o) => o.label === w.label)) out.push({ kind: w.kind, label: w.label, line })
+  }
+  return out
+}
+export const worryingWords = (c) => wordsOf(c).filter((w) => w.kind !== 'pain')
+
+// why a call needs attention; an empty list means all was well
+export function flagsOf(c) {
+  if (!c.answered) return ['noanswer']
+  const f = []
+  if (dosesTaken(c) < dosesDue(c)) f.push('missed')
+  if (painHigh(c)) f.push('pain')
+  if (worryingWords(c).length) f.push('words')
+  if (callShort(c)) f.push('short')
+  return f
+}
+export function statusOf(c) {
+  if (!c.answered) return 'noanswer'
+  return flagsOf(c).length ? 'attention' : 'fine'
+}
+for (const c of calls) c.status = statusOf(c)
+
+// ---------- recordings: transcripts are always kept, recordings for the retention setting ----------
+export const addDays = (iso, d) => new Date(dateOf(iso).getTime() + d * DAY_MS).toISOString().slice(0, 10)
+export const daysAgo = (iso) => Math.round((dateOf(TODAY) - dateOf(iso)) / DAY_MS)
+export const recordingKept = (c, retention) => c.answered && daysAgo(c.date) < retention
+
+// ---------- what the child told us in setup ----------
+export const CONCERN_TAGS = {
+  alone: { en: 'Often alone at home', bn: 'প্রায়ই বাড়িতে একা' },
+  lonely: { en: 'Feels lonely', bn: 'একাকী বোধ করেন' },
+  forgets: { en: 'Forgets things', bn: 'ভুলে যান' },
+  hearing: { en: 'Hard of hearing', bn: 'কানে কম শোনেন' },
+  unsteady: { en: 'Unsteady on feet', bn: 'হাঁটতে টলমল করেন' },
+}
+const profiles = {
+  amma: {
+    routine: { en: 'Blood sugar test at Daudkandi Upazila Health Complex once a month. Takes her tablets with meals.', bn: 'মাসে একবার দাউদকান্দি উপজেলা স্বাস্থ্য কমপ্লেক্সে সুগার পরীক্ষা। খাবারের সঙ্গে ওষুধ খান।' },
+    sleep: { bed: 22 * 60, wake: 5 * 60 },
+    meals: { en: 'Roti in the morning, rice with lentils or fish at lunch and dinner, tea and muri in the afternoon', bn: 'সকালে রুটি, দুপুর ও রাতে ভাতের সঙ্গে ডাল বা মাছ, বিকেলে চা-মুড়ি' },
+    diet: { en: 'Diabetic: no sugar in tea, a small plate of rice', bn: 'ডায়াবেটিস: চায়ে চিনি নয়, ভাত অল্প' },
+    conditions: { en: 'Type 2 diabetes; arthritis in her knee', bn: 'টাইপ ২ ডায়াবেটিস; হাঁটুর বাত' },
+    watch: { en: 'Knee pain much above her usual; shaky or sweating before meals (low sugar)', bn: 'হাঁটুর ব্যথা স্বাভাবিকের চেয়ে অনেক বেশি; খাবারের আগে কাঁপুনি বা ঘাম (সুগার কমে যাওয়া)' },
+    tags: ['forgets'],
+    note: { en: 'Leaves her phone at home when she visits Rafiq Chacha’s house.', bn: 'রফিক চাচার বাড়িতে গেলে ফোন বাসায় রেখে যান।' },
+    messages: [
+      { id: 'amma-m1', from: 'tanvir', date: '2026-11-27', length: 9, text: { en: 'Amma, I’m eating well here, don’t worry. I’ll call you on Friday.', bn: 'আম্মা, আমি এখানে ঠিকমতো খাচ্ছি, চিন্তা কোরো না। শুক্রবার ফোন দেব।' } },
+      { id: 'amma-m2', from: 'nusrat', date: '2026-11-29', length: 7, text: { en: 'Amma, Ayaan came first in his class test!', bn: 'আম্মা, আয়ান ক্লাস টেস্টে প্রথম হয়েছে!' } },
+    ],
+  },
+  abba: {
+    routine: { en: 'Blood pressure check at the Upazila Health Complex every month. Buys his tablets at the bazar pharmacy.', bn: 'প্রতি মাসে উপজেলা স্বাস্থ্য কমপ্লেক্সে প্রেশার মাপা। বাজারের ফার্মেসি থেকে ওষুধ কেনেন।' },
+    sleep: { bed: 21 * 60 + 30, wake: 4 * 60 + 30 },
+    meals: { en: 'Roti and dal in the morning, rice and fish at lunch, khichuri or rice at night', bn: 'সকালে রুটি-ডাল, দুপুরে ভাত-মাছ, রাতে খিচুড়ি বা ভাত' },
+    diet: { en: 'Low salt for his blood pressure; no extra salt on the plate', bn: 'প্রেশারের জন্য লবণ কম; পাতে বাড়তি লবণ নয়' },
+    conditions: { en: 'High blood pressure; lower back pain', bn: 'উচ্চ রক্তচাপ; কোমরের ব্যথা' },
+    watch: { en: 'Dizzy on standing, a heavy head, chest pain, tablets running out', bn: 'উঠে দাঁড়ালে মাথা ঘোরা, মাথা ভার, বুকে ব্যথা, ওষুধ ফুরিয়ে যাওয়া' },
+    tags: ['unsteady'],
+    note: { en: 'Says he is fine so we don’t worry. Ask him twice.', bn: 'আমরা যাতে চিন্তা না করি, তাই বলেন ভালো আছেন। দুবার জিজ্ঞেস করবেন।' },
+    messages: [
+      { id: 'abba-m1', from: 'tanvir', date: '2026-11-30', length: 8, text: { en: 'Abba, please take your night tablet. Nusrat is bringing a new strip.', bn: 'আব্বা, রাতের ওষুধটা খেয়ো। নুসরাত নতুন পাতা নিয়ে আসছে।' } },
+    ],
+  },
+}
+
+// the call voice: dialect, voice and tone, with one sample greeting per dialect
+export const DIALECTS = {
+  standard: { name: { en: 'Standard Bangla', bn: 'প্রমিত বাংলা' }, sample: 'আসসালামু আলাইকুম আম্মা, কেমন আছেন? সকালের ওষুধ খেয়েছেন?' },
+  sylheti: { name: { en: 'Sylheti', bn: 'সিলেটি' }, sample: 'আসসালামু আলাইকুম আম্মা, কিতা খবর? বালা আছইননি? হকালর দাওয়াই খাইছইননি?' },
+  chatgaiya: { name: { en: 'Chatgaiya (Chittagonian)', bn: 'চাটগাঁইয়া' }, sample: 'আসসালামু আলাইকুম আম্মা, কেন আছন? বিয়ানর ওষুধ হাইয়ন নি?' },
+  noakhali: { name: { en: 'Noakhali', bn: 'নোয়াখালী' }, sample: 'আসসালামু আলাইকুম আম্মা, কেমুন আছেন? বেয়ানের অষুদ খাইছেন নি?' },
+  barishal: { name: { en: 'Barishal', bn: 'বরিশাল' }, sample: 'আসসালামু আলাইকুম আম্মা, কেমন আছেন গো? বেয়ানের ওষুদডা খাইছেন?' },
+}
+export const SAMPLE_EN = 'Assalamu alaikum, Amma. How are you? Did you take your morning medicine?'
+export const VOICES = { female: { en: 'Female', bn: 'নারী' }, male: { en: 'Male', bn: 'পুরুষ' } }
+export const TONES = { gentle: { en: 'Gentle', bn: 'নরম' }, calm: { en: 'Calm', bn: 'শান্ত' } }
+export const RETENTION = [30, 7, 0]
+
+// the care plan the screens read and setup edits; it lives in memory only
+export const carePlan = {
+  time: schedule.time, order: schedule.order, retries: schedule.retries, retention: 30,
+  dialect: 'standard', voice: 'female', tone: 'gentle',
+  parents: Object.fromEntries(parentIds.map((pid) => [pid, { ...profiles[pid], meds: medicines[pid] }])),
+}
+
+// ---------- insights: every figure is worked out from the call rows ----------
+const HALF = Math.floor(DAYS / 2)
+export function statsFor(pid) {
+  const rows = callsFor(pid)
+  const ans = rows.filter((c) => c.answered)
+  const firstHalf = ans.filter((c) => c.date < isoOf(HALF)), secondHalf = ans.filter((c) => c.date >= isoOf(HALF))
+  const moods = {}
+  for (const c of ans) moods[c.mood] = (moods[c.mood] || 0) + 1
+  const taken = rows.reduce((s, c) => s + dosesTaken(c), 0), due = rows.reduce((s, c) => s + dosesDue(c), 0)
+  return {
+    total: rows.length, answered: ans.length, answerRate: Math.round((ans.length / rows.length) * 100),
+    taken, due, adherence: Math.round((taken / due) * 100),
+    length: Math.round(mean(ans.map((c) => c.length))),
+    lengthFirst: Math.round(mean(firstHalf.map((c) => c.length))), lengthSecond: Math.round(mean(secondHalf.map((c) => c.length))),
+    pain: round1(mean(ans.map((c) => c.pain))),
+    painFirst: round1(mean(firstHalf.map((c) => c.pain))), painSecond: round1(mean(secondHalf.map((c) => c.pain))),
+    moods,
+  }
+}
+export function medStats(pid, medId) {
+  const ds = callsFor(pid).flatMap((c) => (c.doses || []).filter((d) => d.med === medId))
+  const taken = ds.filter((d) => d.taken).length
+  return { taken, due: ds.length, adherence: Math.round((taken / ds.length) * 100) }
+}
+
+// plain-language findings, newest first; the screen turns each into a sentence
+export const findings = []
+for (const pid of parentIds) {
+  const rows = callsFor(pid)
+  for (const m of medicines[pid]) {
+    let run = []
+    const close = () => { if (run.length) findings.push({ type: run.length > 1 ? 'streak' : 'missedOnce', pid, med: m.id, date: run[0], n: run.length, ongoing: run.at(-1) === TODAY }); run = [] }
+    for (const c of rows) {
+      const d = c.doses?.find((x) => x.med === m.id)
+      if (d && !d.taken) run.push(c.date)
+      else if (d) close()
+    }
+    close()
+  }
+  for (const c of rows) {
+    if (!c.answered) { findings.push({ type: 'noanswer', pid, date: c.date, n: c.tries }); continue }
+    if (painHigh(c)) findings.push({ type: 'pain', pid, date: c.date, n: c.pain })
+    if (callShort(c)) findings.push({ type: 'short', pid, date: c.date, n: c.length })
+    const words = worryingWords(c)
+    if (words.length) findings.push({ type: 'words', pid, date: c.date, labels: words.map((w) => w.label) })
+  }
+}
+findings.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+
 // checks: the screen's figures must agree with the rows
 console.assert(calls.length === DAYS * 2, 'one call a day for each parent')
 console.assert(summary.answered === 59, 'answered calls')
 console.assert(summary.dosesDue7 === 35 && summary.dosesTaken7 === 32, 'doses in the last 7 days')
 console.assert(summary.dosesDue7 - summary.dosesTaken7 === summary.missed7, 'missed doses')
 console.assert(missedStreak('abba', 'amlodipine') === 3, 'night tablet streak')
-console.assert(todayCall('abba').delay > baseline.abba.limit, 'today is past Abba’s normal')
 console.assert(alerts.filter((a) => a.open).length === 1, 'one open alert')
+console.assert(!calls.some((c) => 'delay' in c), 'answer delay is no longer a signal')
+console.assert(statusOf(todayCall('amma')) === 'fine' && statusOf(todayCall('abba')) === 'attention', 'today: Amma fine, Abba needs attention')
+console.assert(flagsOf(todayCall('abba')).includes('missed') && flagsOf(todayCall('abba')).includes('words'), 'Abba today: missed dose and worrying words')
+console.assert(callShort(calls.find((c) => c.id === 'abba-2026-11-29')), '29 Nov was a short call')
+console.assert(statsFor('amma').due === 87 && statsFor('amma').taken === 86 && statsFor('amma').adherence === 99, 'Amma adherence')
+console.assert(statsFor('abba').due === 60 && statsFor('abba').taken === 57 && statsFor('abba').adherence === 95, 'Abba adherence')
+console.assert(statsFor('amma').answerRate === 97 && statsFor('abba').answerRate === 100, 'answer rates')
+console.assert(medStats('abba', 'amlodipine').taken === 27 && medStats('abba', 'amlodipine').due === 30, 'night tablet adherence')
+console.assert(findings.some((f) => f.type === 'streak' && f.pid === 'abba' && f.med === 'amlodipine' && f.date === '2026-11-28' && f.n === missedStreak('abba', 'amlodipine') && f.ongoing), 'night tablet streak finding from 28 Nov')
+console.assert(findings.filter((f) => f.type === 'noanswer').length === summary.total - summary.answered, 'one finding per unanswered call')
+console.assert(wordsOf(todayCall('abba')).some((w) => w.label.en === 'head feels heavy'), 'heavy head picked out of Abba’s words')
+console.assert(calls.filter((c) => c.status === 'attention').every((c) => flagsOf(c).length > 0), 'every attention call has a reason')

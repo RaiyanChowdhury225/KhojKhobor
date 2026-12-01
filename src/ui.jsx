@@ -7,6 +7,10 @@ export const Icon = {
   calls: () => (<svg viewBox="0 0 16 16" {...stroke}><path d="M5.2 2.5H3.4a1 1 0 0 0-1 1.1 10.5 10.5 0 0 0 10 10 1 1 0 0 0 1.1-1v-1.8l-2.6-1.1-1.3 1.3a7 7 0 0 1-3.2-3.2l1.3-1.3z" /></svg>),
   alerts: () => (<svg viewBox="0 0 16 16" {...stroke}><path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1.5H3z" /><path d="M6.5 14a1.6 1.6 0 0 0 3 0" /></svg>),
   plan: () => (<svg viewBox="0 0 16 16" {...stroke}><rect x="3" y="2.5" width="10" height="11.5" rx="1.5" /><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3" /></svg>),
+  insights: () => (<svg viewBox="0 0 16 16" {...stroke}><path d="M2.5 13.5h11" /><path d="M4.5 11V8M8 11V4M11.5 11V6.5" /></svg>),
+  setup: () => (<svg viewBox="0 0 16 16" {...stroke}><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" /><circle cx="10" cy="4.5" r="1.5" /><circle cx="6" cy="11.5" r="1.5" /></svg>),
+  mic: () => (<svg viewBox="0 0 16 16" {...stroke}><rect x="6" y="2.5" width="4" height="7" rx="2" /><path d="M3.8 8a4.2 4.2 0 0 0 8.4 0M8 12.2v1.8" /></svg>),
+  stop: () => (<svg viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="4" width="8" height="8" rx="1.5" /></svg>),
   menu: () => (<svg viewBox="0 0 16 16" {...stroke}><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" /></svg>),
   close: () => (<svg viewBox="0 0 16 16" {...stroke}><path d="m4 4 8 8M12 4l-8 8" /></svg>),
   phone: () => (<svg viewBox="0 0 16 16" {...stroke}><path d="M5.2 2.5H3.4a1 1 0 0 0-1 1.1 10.5 10.5 0 0 0 10 10 1 1 0 0 0 1.1-1v-1.8l-2.6-1.1-1.3 1.3a7 7 0 0 1-3.2-3.2l1.3-1.3z" /></svg>),
@@ -34,6 +38,37 @@ export function Avatar({ pid, size = '' }) {
     <span className={`avatar ${size}`} style={{ background: p.tint, color: p.tintInk }} aria-hidden="true">
       {pick(p.call).slice(0, 2)}
     </span>
+  )
+}
+
+// "Calls her Nokia button phone · no app or internet needed": one sentence, one source, used everywhere
+export function PhoneLine({ pid }) {
+  const { t, pick } = useLang()
+  const p = parents[pid]
+  return t('anyPhone', { his: pick(p.pronoun), phone: pick(p.phone) })
+}
+
+// the parent's own lines that words were picked out of, each line once with its labels
+export function Said({ words }) {
+  const { t, pick, lang } = useLang()
+  const lines = []
+  for (const w of words) {
+    const at = lines.find((l) => l.line === w.line)
+    if (at) at.words.push(w)
+    else lines.push({ line: w.line, words: [w] })
+  }
+  return (
+    <ul className="said">
+      {lines.map(({ line, words: ws }) => (
+        <li key={line.bn}>
+          <span className="pills">
+            {ws.map((w) => <span key={w.label.en} className={`pill ${w.kind === 'pain' ? '' : 'neg'}`}>{t(`word_${w.kind}`)} · {pick(w.label)}</span>)}
+          </span>
+          <p className="bn" lang="bn">“{line.bn}”</p>
+          {lang === 'en' && <p className="en">“{line.en}”</p>}
+        </li>
+      ))}
+    </ul>
   )
 }
 

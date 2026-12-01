@@ -1,14 +1,24 @@
 import { useState } from 'react'
-import { parents, parentIds, medicines, family, schedule } from './data.js'
+import { parents, parentIds, family, WHEN, RETENTION, todayCall, missedStreak } from './data.js'
 import { useLang } from './i18n.jsx'
-import { Avatar } from './ui.jsx'
+import { Avatar, Icon, PhoneLine } from './ui.jsx'
+import { TimeSelect, VoicePicker } from './Setup.jsx'
 
-export default function CarePlan() {
+export default function CarePlan({ plan, setPlan }) {
   const L = useLang()
   const { t, pick, n, clock } = L
   const bn = L.lang === 'bn'
-  const [time, setTime] = useState('09:30')
+  const [time, setTime] = useState(plan.time)
+  const [first, setFirst] = useState(plan.order[0])
+  const [retries, setRetries] = useState(plan.retries)
   const [savedAt, setSavedAt] = useState(null)
+  const [voice, setVoice] = useState({ dialect: plan.dialect, voice: plan.voice, tone: plan.tone })
+  const [retention, setRetention] = useState(plan.retention)
+  const [voiceSaved, setVoiceSaved] = useState(false)
+  const order = [first, ...parentIds.filter((k) => k !== first)]
+  const [p1, p2] = plan.order.map((k) => pick(parents[k].call))
+  const amma = todayCall('amma')
+  const streak = missedStreak('abba', 'amlodipine')
   const [contacts, setContacts] = useState({ tanvir: true, nusrat: true, rafiq: true })
   const [paused, setPaused] = useState(false)
 
@@ -19,10 +29,11 @@ export default function CarePlan() {
           <h1 className="page-title">{t('carePlan')}</h1>
           <p className="sub">
             {bn
-              ? `${pick(family.name)} · প্রতিদিন সকাল ${clock(schedule.time)}-এ আম্মা, তারপর আব্বাকে কল করা হয়।`
-              : `${pick(family.name)} · Every morning at ${clock(schedule.time)}, Amma first, then Abba.`}
+              ? `${pick(family.name)} · প্রতিদিন সকাল ${clock(plan.time)}-এ ${p1}, তারপর ${p2}কে কল করা হয়।`
+              : `${pick(family.name)} · Every morning at ${clock(plan.time)}, ${p1} first, then ${p2}.`}
           </p>
         </div>
+        <div className="actions"><a className="btn" href="#/setup"><Icon.setup />{t('editSetup')}</a></div>
       </header>
 
       <div style={{ marginTop: 24 }}>
@@ -35,24 +46,24 @@ export default function CarePlan() {
             <div className="fields">
               <div className="field">
                 <label htmlFor="time">{bn ? 'কলের সময়' : 'Call time'}</label>
-                <input id="time" className="input num" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+                <TimeSelect id="time" value={time} from={7 * 60} to={12 * 60} step={15} onChange={setTime} />
               </div>
               <div className="field">
                 <label htmlFor="order">{bn ? 'কাকে আগে' : 'Who first'}</label>
-                <select id="order" className="input" defaultValue="amma">
+                <select id="order" className="input" value={first} onChange={(e) => setFirst(e.target.value)}>
                   {parentIds.map((pid) => <option key={pid} value={pid}>{pick(parents[pid].call)}</option>)}
                 </select>
               </div>
               <div className="field">
                 <label htmlFor="retries">{bn ? 'আবার চেষ্টা' : 'Retries'}</label>
-                <select id="retries" className="input" defaultValue={String(schedule.retries)}>
+                <select id="retries" className="input" value={retries} onChange={(e) => setRetries(Number(e.target.value))}>
                   {[1, 2, 3].map((r) => <option key={r} value={r}>{bn ? `${n(r)} বার` : `${r} ${r === 1 ? 'time' : 'times'}`}</option>)}
                 </select>
               </div>
             </div>
             <div className="set-foot">
-              {savedAt && <span role="status">{t('saved')} {savedAt}</span>}
-              <button className="btn primary" onClick={() => setSavedAt(time)}>{t('save')}</button>
+              <span role="status">{savedAt != null ? `${t('saved')} ${clock(savedAt)}` : ''}</span>
+              <button className="btn primary" onClick={() => { setPlan({ ...plan, time, order, retries }); setSavedAt(time) }}>{t('save')}</button>
             </div>
           </div>
         </section>
@@ -68,14 +79,14 @@ export default function CarePlan() {
                 <Avatar pid={pid} />
                 <div>
                   <h2 style={{ fontSize: 14 }}>{pick(parents[pid].name)}, {n(parents[pid].age)}</h2>
-                  <p>{pick(parents[pid].phone)}</p>
+                  <p><PhoneLine pid={pid} /></p>
                 </div>
               </div>
               <table className="medtable">
                 <thead><tr><th>{bn ? 'ওষুধ' : 'Medicine'}</th><th>{bn ? 'কিসের জন্য' : 'For'}</th><th>{bn ? 'কখন' : 'When'}</th></tr></thead>
                 <tbody>
-                  {medicines[pid].map((m) => (
-                    <tr key={m.id}><td>{m.name}</td><td>{pick(m.for)}</td><td>{pick(m.when)}</td></tr>
+                  {plan.parents[pid].meds.map((m) => (
+                    <tr key={m.id}><td>{m.name}</td><td>{pick(m.for)}</td><td>{pick(WHEN[m.when])}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -112,14 +123,14 @@ export default function CarePlan() {
               {bn ? (
                 <>
                   <p><b>খোঁজখবর · ৩০ নভেম্বর</b></p>
-                  <p>আম্মা ভালো আছেন। সব ওষুধ খেয়েছেন। হাঁটুর ব্যথা আজ একটু বেশি (৫/১০)। বলেছেন: “ইলিশ পেলে তোমার জন্য রেখে দেবেন।”</p>
-                  <p>আব্বা: ৩ রাত ধরে প্রেশারের রাতের ওষুধ খাননি, পাতা শেষ। মাথা ভার লাগছে বলেছেন। আজ একটা ফোন দিন।</p>
+                  <p>আম্মা ভালো আছেন। সব ওষুধ খেয়েছেন। হাঁটুর ব্যথা আজ একটু বেশি ({n(amma.pain)}/{n(10)})। বলেছেন: “ইলিশ পেলে তোমার জন্য রেখে দেবেন।”</p>
+                  <p>আব্বা: {n(streak)} রাত ধরে প্রেশারের রাতের ওষুধ খাননি, পাতা শেষ। মাথা ভার লাগছে বলেছেন। আজ একটা ফোন দিন।</p>
                 </>
               ) : (
                 <>
                   <p><b>KhojKhobor · 30 Nov</b></p>
-                  <p>Amma is well. Took all her medicines. Knee pain a bit higher today (5/10). She says she’ll keep some hilsa for you if she finds it.</p>
-                  <p>Abba: no night pressure tablet for 3 nights, the strip ran out. Says his head feels heavy. Please call him today.</p>
+                  <p>Amma is well. Took all her medicines. Knee pain a bit higher today ({amma.pain}/10). She says she’ll keep some hilsa for you if she finds it.</p>
+                  <p>Abba: no night pressure tablet for {streak} nights, the strip ran out. Says his head feels heavy. Please call him today.</p>
                 </>
               )}
               <small className="num">{clock(9 * 60 + 45)}</small>
@@ -133,29 +144,18 @@ export default function CarePlan() {
             <p>{bn ? 'আম্মা আর আব্বা ২৮ অক্টোবর প্রথম কলে রেকর্ড করা সম্মতি দিয়েছেন।' : 'Amma and Abba both gave recorded consent on their first call, 28 October.'}</p>
           </div>
           <div className="set-panel">
-            <div className="fields">
+            <VoicePicker idPrefix="plan" value={voice} onChange={(v) => { setVoice(v); setVoiceSaved(false) }} />
+            <div className="fields mt-l">
               <div className="field">
-                <label htmlFor="voice">{bn ? 'কণ্ঠ' : 'Voice'}</label>
-                <select id="voice" className="input" defaultValue="f">
-                  <option value="f">{bn ? 'নারী, নরম' : 'Female, gentle'}</option>
-                  <option value="m">{bn ? 'পুরুষ, শান্ত' : 'Male, calm'}</option>
+                <label htmlFor="rec">{t('keepRecordings')}</label>
+                <select id="rec" className="input" value={retention} onChange={(e) => { setRetention(Number(e.target.value)); setVoiceSaved(false) }}>
+                  {RETENTION.map((r) => <option key={r} value={r}>{r ? t('keepDays', { n: n(r) }) : t('dontKeep')}</option>)}
                 </select>
               </div>
-              <div className="field">
-                <label htmlFor="lang">{bn ? 'কলের ভাষা' : 'Call language'}</label>
-                <select id="lang" className="input" defaultValue="bn">
-                  <option value="bn">{bn ? 'বাংলা' : 'Bangla'}</option>
-                  <option value="syl">{bn ? 'সিলেটি (শীঘ্রই)' : 'Sylheti (coming soon)'}</option>
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="rec">{bn ? 'রেকর্ডিং রাখা' : 'Keep recordings'}</label>
-                <select id="rec" className="input" defaultValue="30">
-                  <option value="30">{bn ? '৩০ দিন' : '30 days'}</option>
-                  <option value="7">{bn ? '৭ দিন' : '7 days'}</option>
-                  <option value="0">{bn ? 'রাখবেন না' : 'Don’t keep'}</option>
-                </select>
-              </div>
+            </div>
+            <div className="set-foot">
+              <span role="status">{voiceSaved ? t('saved') : ''}</span>
+              <button className="btn primary" onClick={() => { setPlan({ ...plan, ...voice, retention }); setVoiceSaved(true) }}>{t('save')}</button>
             </div>
           </div>
         </section>

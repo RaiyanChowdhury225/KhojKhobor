@@ -274,6 +274,64 @@ td .bad { color: var(--negative); }
 .wa small { display: block; text-align: right; color: var(--muted); font-size: 12px; margin-top: 6px; }
 .danger { color: var(--negative); border-color: #e9b9b3; }
 
+/* ---------- saved calls, words, filters ---------- */
+.filter { display: flex; align-items: center; gap: 8px; }
+.filter label { color: var(--muted); }
+.filter .input { width: auto; height: 32px; padding: 0 10px; border-color: #d1d5db; }
+.toolbar .section-h.flush { margin: 0; }
+.kept-note { margin-top: 8px; color: var(--muted); font-size: 12px; padding-left: 16px; }
+.mt-l { margin-top: 24px; }
+.said { display: grid; gap: 10px; margin-top: 10px; }
+.said .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.said .bn { margin-top: 6px; font-family: "Hind Siliguri", var(--font); font-size: 15px; line-height: 23px; }
+.said .en { color: var(--muted); }
+.kv dd small.block, .kv dd small.bad-small { display: block; margin-left: 0; }
+.kv dd small.bad-small { color: var(--negative); }
+.sub-h, .panel h3.panel-h { font-size: 14px; line-height: 20px; font-weight: 600; }
+.who-name { font-size: 14px; line-height: 20px; font-weight: 600; }
+.who-name.lg { font-size: 16px; line-height: 22px; }
+.muted { color: var(--muted); margin-top: 6px; }
+.cell-sub { display: block; color: var(--muted); font-size: 12px; }
+.chart-sub { color: var(--muted); font-size: 12px; margin: -6px 0 12px; }
+.chart-head.mt { margin-top: 16px; }
+.finding { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 0; }
+.finding .avatar { width: 28px; height: 28px; font-size: 12px; }
+
+/* ---------- setup ---------- */
+.steps { margin-top: 32px; }
+.steps ol { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 999px; background: var(--surface); width: max-content; max-width: 100%; }
+.steps button { height: 32px; padding: 0 14px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.steps button:hover { color: var(--text); }
+.steps button[aria-current="step"] { background: var(--raised); color: var(--text); border-color: var(--border); font-weight: 500; }
+.set-row.first { border-top: 0; margin-top: 8px; }
+.set-label h2:focus { outline: none; }
+.set-label h2:focus-visible { outline: 2px solid var(--accent); }
+.field-label { font-weight: 500; }
+.set-label .lane-head { margin-bottom: 0; }
+textarea.input { height: auto; min-height: 64px; padding: 9px 12px; line-height: 22px; resize: vertical; }
+.fields.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.medrows { display: grid; }
+.medrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 12px; align-items: end; padding: 12px 0; }
+.medrow + .medrow { border-top: 1px solid var(--border); }
+.medrow:first-child { padding-top: 0; }
+.checks { border: 0; padding: 0; margin-left: 0; margin-right: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.checks legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
+.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--text); margin: 0; }
+.sample { margin: 16px 0 0; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-inner); padding: 12px 14px; }
+.sample figcaption { color: var(--muted); font-size: 12px; line-height: 16px; }
+.sample .bn { margin-top: 6px; font-family: "Hind Siliguri", var(--font); font-size: 17px; line-height: 26px; }
+.sample .en { color: var(--muted); margin-top: 2px; }
+.msgs { display: grid; gap: 8px; }
+.msg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-inner); }
+.msg small { color: var(--muted); font-size: 12px; line-height: 16px; }
+.btn.icon { width: var(--control-height); padding: 0; }
+.rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--negative); }
+.note { color: var(--muted); font-size: 12px; margin-top: 12px; }
+.btn:disabled { color: var(--faint); background: var(--surface); cursor: not-allowed; }
+.wizard-foot { justify-content: space-between; flex-wrap: wrap; }
+.wizard-foot .actions { flex-wrap: wrap; }
+
 /* ---------- tablet and phone ---------- */
 @media (max-width: 1100px) {
   .app { grid-template-columns: minmax(0, 1fr); }
@@ -311,6 +369,15 @@ td .bad { color: var(--negative); }
   .alert .acts { flex-direction: row; flex-wrap: wrap; }
   .alert .acts .btn { flex: 1 1 auto; }
   .toolbar { margin-top: 20px; }
+  .fields.two { grid-template-columns: minmax(0, 1fr); }
+  .medrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .medrow .field:first-child { grid-column: 1 / -1; }
+  .medrow .btn { grid-column: 1 / -1; justify-self: start; }
+  .steps ol { border-radius: 18px; width: auto; }
+  .wizard-foot .actions { width: 100%; }
+  .wizard-foot .actions .btn { flex: 1 1 auto; }
+  .msg { grid-template-columns: auto minmax(0, 1fr); }
+  .msg > .btn:last-child { grid-column: 2; justify-self: start; }
 }
 @media (max-width: 900px) {
   .s6 { grid-column: span 12; }
@@ -323,4 +390,4 @@ td .bad { color: var(--negative); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
 
 /* Bangla script needs a step more size to stay readable at small sizes */
-html[lang="bn"] :is(.caption, .meta, .legend, .strip-axis, .strip-title small, .q-label, .kv dd small, .rowcard small, .when, .sent, .contact small, .lane-head p, .user small, .scope span, .lang > span, .pill, th, .signal-scale, .mini-strip em, .line .speaker, .resolution small, .wa small, .chart-head p) { font-size: 13px; line-height: 18px; }
+html[lang="bn"] :is(.caption, .meta, .legend, .strip-axis, .strip-title small, .q-label, .kv dd small, .rowcard small, .when, .sent, .contact small, .lane-head p, .user small, .scope span, .lang > span, .pill, th, .signal-scale, .mini-strip em, .line .speaker, .resolution small, .wa small, .chart-head p, .kept-note, .cell-sub, .chart-sub, .sample figcaption, .msg small, .note) { font-size: 13px; line-height: 18px; }

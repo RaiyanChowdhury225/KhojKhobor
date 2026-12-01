@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { TODAY, parents, parentIds, medicines, todayCall, summary, baseline, callsFor, usualPain, quotes, missedStreak, schedule, family, MOODS } from './data.js'
+import { TODAY, DAYS, isoOf, calls, parents, parentIds, medicines, todayCall, summary, baseline, callsFor, usualPain, quotes, missedStreak, family, MOODS, dosesDue, dosesTaken, findings, worryingWords, painHigh, callShort } from './data.js'
 import { useLang } from './i18n.jsx'
-import { Avatar, StatusPill, Strip, StripLegend, CardLink, Icon } from './ui.jsx'
+import { Avatar, StatusPill, Strip, StripLegend, CardLink, Icon, PhoneLine } from './ui.jsx'
 
-export default function Today({ alerts }) {
+export default function Today({ alerts, plan }) {
   const L = useLang()
   const { t, pick, n, day, clock } = L
   const open = alerts.filter((a) => a.open)
@@ -55,8 +55,8 @@ export default function Today({ alerts }) {
         </div>
         <div className="tile s3">
           <span className="label">{t('nextCheckIn')}</span>
-          <span className="value">{clock(schedule.time)}</span>
-          <span className="caption">{t('tomorrow')} · {pick(parents[schedule.order[0]].call)} {t('first')}</span>
+          <span className="value">{clock(plan.time)}</span>
+          <span className="caption">{t('tomorrow')} · {pick(parents[plan.order[0]].call)} {t('first')}</span>
         </div>
       </section>
 
@@ -66,7 +66,7 @@ export default function Today({ alerts }) {
 
       <section className="grid mt">
         <div className="panel s9">
-          <AnswerChart />
+          <SignalsChart />
         </div>
         <div className="panel s3 side">
           <header>
@@ -99,14 +99,16 @@ function Lane({ pid }) {
   const meds = medicines[pid]
   const missed = meds.filter((m) => !c.doses.find((d) => d.med === m.id).taken)
   const usual = usualPain(pid)
-  const slow = c.delay > baseline[pid].limit
+  const short = callShort(c)
+  const words = worryingWords(c)
   return (
     <article className="panel s6" aria-labelledby={`lane-${pid}`}>
       <div className="lane-head">
         <Avatar pid={pid} size="lg" />
         <div>
           <h2 id={`lane-${pid}`}>{pick(p.call)} · {pick(p.name)}</h2>
-          <p className="num">{t('today')} {clock(c.time)} · {dur(c.length)}</p>
+          <p className="num">{t('today')} {clock(c.time)}</p>
+          <p><PhoneLine pid={pid} /></p>
         </div>
         <StatusPill status={c.status} />
       </div>
@@ -124,7 +126,7 @@ function Lane({ pid }) {
           <dt>{t('medicines')}</dt>
           <dd className="num">
             {missed.length
-              ? <span className="bad">{t('missed')}: {missed.map((m) => m.name.split(' ')[0]).join(', ')}</span>
+              ? <span className="bad">{t('missed')}: {missed.map((m) => m.drug).join(', ')}</span>
               : <>{n(meds.length)} {t('of')} {n(meds.length)} {t('taken')}</>}
           </dd>
         </div>
@@ -132,16 +134,14 @@ function Lane({ pid }) {
         <div><dt>{t('slept')}</dt><dd className="num">{L.lang === 'bn' ? `প্রায় ${n(c.sleep, c.sleep % 1 ? 1 : 0)} ঘণ্টা` : `About ${c.sleep} h`}</dd></div>
         <div>
           <dt>{t('pain')}</dt>
-          <dd className="num">{pick(p.painSite)} {n(c.pain)}/{n(10)}<small>{t('usual')} {n(usual)}</small></dd>
+          <dd className="num">{pick(p.painSite)} <span className={painHigh(c) ? 'bad' : ''}>{n(c.pain)}/{n(10)}</span><small>{t('usual')} {n(usual)}</small></dd>
         </div>
         <div>
-          <dt>{t('answerTime')}</dt>
-          <dd className="num">
-            <span className={slow ? 'bad' : ''}>{n(c.delay, 1)} {t('sec')}</span>
-            <small>{t('usual')} {n(baseline[pid].mean, 1)} {t('sec')}</small>
-          </dd>
+          <dt>{t('callLength')}</dt>
+          <dd className="num"><span className={short ? 'bad' : ''}>{dur(c.length)}</span><small>{t('usual')} {dur(baseline[pid].length)}</small></dd>
         </div>
         <div><dt>{t('mood')}</dt><dd>{pick(MOODS[c.mood])}</dd></div>
+        {words.length > 0 && <div><dt>{t('words')}</dt><dd className="bad">{words.map((w) => pick(w.label)).join(', ')}</dd></div>}
       </dl>
 
       <Strip pid={pid} />
@@ -151,28 +151,35 @@ function Lane({ pid }) {
   )
 }
 
-function AnswerChart() {
-  const ref = useRef(null)
+function SignalsChart() {
+  const bars = useRef(null)
+  const pain = useRef(null)
+  const legend = useRef(null)
   const L = useLang()
-  const { t, n, short } = L
+  const { t, n, short, pick } = L
   useEffect(() => {
     const draw = () => {
-      if (!window.Charts || !ref.current) return
-      const rows = callsFor('abba')
-      const i28 = rows.findIndex((c) => c.date === '2026-11-28')
-      const i9 = rows.findIndex((c) => c.date === '2026-11-09')
-      window.Charts.line(ref.current, {
-        labels: rows.map((c) => short(c.date)),
-        series: [{ name: t('answerTime'), values: rows.map((c) => c.delay) }],
-        format: (v) => `${n(v, 1)} ${t('sec')}`,
-        tickFormat: (v) => n(v, 1),
-        yTicks: [0, 0.5, 1, 1.5, 2, 2.5, 3],
-        height: 230,
-        reference: { value: baseline.abba.limit, label: t('hisNormal', { v: n(baseline.abba.limit, 1) }) },
-        annotations: [
-          { at: i9, label: t('dizzy') },
-          { at: i28, label: t('ranOut') },
-        ],
+      if (!window.Charts || !bars.current) return
+      const days = Array.from({ length: DAYS }, (_, i) => isoOf(i))
+      const labels = days.map((d) => short(d))
+      const tick = (v) => n(v, v % 1 ? 1 : 0)
+      const run = findings.find((f) => f.type === 'streak' && f.ongoing)
+      window.Charts.bars(bars.current, {
+        labels,
+        values: days.map((d) => calls.filter((c) => c.date === d).reduce((s, c) => s + dosesDue(c) - dosesTaken(c), 0)),
+        format: (v) => `${n(v)} ${t('dosesMissed').toLowerCase()}`,
+        tickFormat: (v) => (v % 1 ? '' : n(v)), // doses are whole numbers
+        height: 160,
+        annotations: run ? [{ at: days.indexOf(run.date), label: t('ranOut') }] : [],
+      })
+      window.Charts.line(pain.current, {
+        labels,
+        series: parentIds.map((pid) => ({ name: pick(parents[pid].call), values: callsFor(pid).map((c) => c.pain) })),
+        format: (v) => `${n(v)}/${n(10)}`,
+        tickFormat: tick,
+        yTicks: [0, 5, 10],
+        height: 150,
+        legend: legend.current,
       })
     }
     draw()
@@ -186,7 +193,12 @@ function AnswerChart() {
         <h2>{t('chartTitle')}</h2>
         <p>{t('chartSub')}</p>
       </div>
-      <div className="inner"><div className="chart" ref={ref} /></div>
+      <div className="inner"><div className="chart" ref={bars} /></div>
+      <div className="chart-head mt">
+        <p>{t('painChartSub')}</p>
+        <div ref={legend} />
+      </div>
+      <div className="inner"><div className="chart" ref={pain} /></div>
     </>
   )
 }

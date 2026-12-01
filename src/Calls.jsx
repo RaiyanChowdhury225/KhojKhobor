@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { calls, parents, medicines, dosesTaken, dosesDue, baseline, transcriptFor, MOODS, usualPain } from './data.js'
+import { calls, parents, medicines, dosesTaken, dosesDue, baseline, transcriptFor, MOODS, usualPain, DAYS, isoOf, WHEN, recordingKept, addDays, flagsOf, wordsOf, painHigh, callShort } from './data.js'
 import { useLang } from './i18n.jsx'
-import { Avatar, StatusPill, Icon } from './ui.jsx'
+import { Avatar, StatusPill, Icon, PhoneLine, Said } from './ui.jsx'
 
 const PAGE = 14
 
-export function CallList() {
+export function CallList({ plan }) {
   const L = useLang()
   const { t, pick, n, day, short, clock, dur } = L
   const [who, setWho] = useState('all')
+  const [date, setDate] = useState('all')
   const [shown, setShown] = useState(PAGE)
-  const rows = useMemo(() => calls.filter((c) => who === 'all' || c.pid === who).slice().reverse(), [who])
+  const rows = useMemo(() => calls.filter((c) => (who === 'all' || c.pid === who) && (date === 'all' || c.date === date)).slice().reverse(), [who, date])
   const visible = rows.slice(0, shown)
   const answered = rows.filter((c) => c.answered).length
   const go = (c) => { location.hash = `#/calls/${c.id}` }
@@ -18,13 +19,14 @@ export function CallList() {
   const medCell = (c) => (c.answered
     ? <span className={dosesTaken(c) < dosesDue(c) ? 'bad' : ''}>{n(dosesTaken(c))} {t('of')} {n(dosesDue(c))}</span>
     : <span className="dash">–</span>)
+  const keptLabel = (c) => t(!c.answered ? 'keptLog' : recordingKept(c, plan.retention) ? 'keptRec' : 'keptTranscript')
 
   return (
     <div className="column">
       <header className="title tight">
         <div>
           <h1 className="page-title">{t('calls')}</h1>
-          <p className="sub">{t('callsSub', { n: n(rows.length), a: n(answered) })}</p>
+          <p className="sub">{t('callsSub', { n: n(rows.length), a: n(answered) })} {plan.retention ? t('callsSaved', { r: n(plan.retention) }) : t('callsSavedNoRec')}</p>
         </div>
       </header>
 
@@ -35,6 +37,13 @@ export function CallList() {
               {k === 'all' ? t('all') : pick(parents[k].call)}
             </button>
           ))}
+        </div>
+        <div className="filter">
+          <label htmlFor="day">{t('date')}</label>
+          <select id="day" className="input" value={date} onChange={(e) => { setDate(e.target.value); setShown(PAGE) }}>
+            <option value="all">{t('allDays')}</option>
+            {Array.from({ length: DAYS }, (_, i) => isoOf(DAYS - 1 - i)).map((d) => <option key={d} value={d}>{day(d, { weekday: 'short', day: 'numeric', month: 'short' })}</option>)}
+          </select>
         </div>
         <span className="count num">{t('showing', { a: n(visible.length), b: n(rows.length) })}</span>
       </div>
@@ -49,8 +58,8 @@ export function CallList() {
               <th className="n">{t('length')}</th>
               <th className="n">{t('medicines')}</th>
               <th className="n">{t('pain')}</th>
-              <th className="n">{t('answerTime')}</th>
               <th>{t('mood')}</th>
+              <th>{t('kept')}</th>
               <th>{t('status')}</th>
             </tr>
           </thead>
@@ -60,11 +69,11 @@ export function CallList() {
                 <td><a href={`#/calls/${c.id}`}>{day(c.date, { weekday: 'short', day: 'numeric', month: 'short' })}</a></td>
                 <td><span className="who"><Avatar pid={c.pid} />{pick(parents[c.pid].call)}</span></td>
                 <td className="n">{clock(c.time)}</td>
-                <td className="n">{c.answered ? dur(c.length) : <span className="dash">–</span>}</td>
+                <td className="n">{c.answered ? <span className={callShort(c) ? 'bad' : ''}>{dur(c.length)}</span> : <span className="dash">–</span>}</td>
                 <td className="n">{medCell(c)}</td>
-                <td className="n">{c.answered ? `${n(c.pain)}/${n(10)}` : <span className="dash">–</span>}</td>
-                <td className="n">{c.answered ? <span className={c.delay > baseline[c.pid].limit ? 'bad' : ''}>{n(c.delay, 1)} {t('sec')}</span> : <span className="dash">–</span>}</td>
+                <td className="n">{c.answered ? <span className={painHigh(c) ? 'bad' : ''}>{n(c.pain)}/{n(10)}</span> : <span className="dash">–</span>}</td>
                 <td>{c.answered ? pick(MOODS[c.mood]) : <span className="dash">–</span>}</td>
+                <td>{keptLabel(c)}</td>
                 <td><StatusPill status={c.status} /></td>
               </tr>
             ))}
@@ -80,8 +89,8 @@ export function CallList() {
                 <StatusPill status={c.status} />
                 <small className="num">
                   {c.answered
-                    ? `${clock(c.time)} · ${dur(c.length)} · ${t('medicines')} ${n(dosesTaken(c))} ${t('of')} ${n(dosesDue(c))}`
-                    : `${clock(c.time)} · ${t('tries', { n: n(c.tries) })}`}
+                    ? `${clock(c.time)} · ${dur(c.length)} · ${t('medicines')} ${n(dosesTaken(c))} ${t('of')} ${n(dosesDue(c))} · ${keptLabel(c)}`
+                    : `${clock(c.time)} · ${t('tries', { n: n(c.tries) })} · ${keptLabel(c)}`}
                 </small>
               </a>
             </li>
@@ -97,9 +106,9 @@ export function CallList() {
   )
 }
 
-export function CallDetail({ id }) {
+export function CallDetail({ id, plan }) {
   const L = useLang()
-  const { t, pick, n, day, clock, dur } = L
+  const { t, pick, n, day, short, clock, dur } = L
   const c = calls.find((x) => x.id === id) || calls[calls.length - 1]
   const p = parents[c.pid]
   const lines = transcriptFor(c)
@@ -130,8 +139,11 @@ export function CallDetail({ id }) {
   const meds = medicines[c.pid]
   const usual = usualPain(c.pid)
   const b = baseline[c.pid]
-  const slow = c.answered && c.delay > b.limit
-  const scaleMax = 3
+  const isShort = callShort(c)
+  const scaleMax = 300 // seconds: five minutes covers every call
+  const kept = recordingKept(c, plan.retention)
+  const flags = c.answered ? flagsOf(c) : []
+  const words = c.answered ? wordsOf(c) : []
 
   return (
     <div className="column">
@@ -140,13 +152,14 @@ export function CallDetail({ id }) {
         <div>
           <h1 className="page-title">{pick(p.call)} · {day(c.date)}</h1>
           <p className="sub num">
-            {clock(c.time)} · {c.answered ? `${dur(c.length)} · ${t('answeredFirst')}` : t('tries', { n: n(c.tries) })} · {pick(p.phone)}
+            {clock(c.time)} · {c.answered ? `${dur(c.length)} · ${t('answeredFirst')}` : t('tries', { n: n(c.tries) })} · <PhoneLine pid={c.pid} />
           </p>
         </div>
         <div className="actions"><StatusPill status={c.status} /></div>
       </header>
 
-      {c.answered && (
+      {c.answered && !kept && <p className="empty mt-l">{plan.retention ? t('recGone', { r: n(plan.retention) }) : t('recNone')}</p>}
+      {kept && (
         <div className="player" role="group" aria-label={t('play')}>
           <button className="btn primary" onClick={toggle} aria-pressed={playing}>
             {playing ? <Icon.pause /> : <Icon.play />}
@@ -156,6 +169,7 @@ export function CallDetail({ id }) {
           <span className="time num">{dur(elapsed)} / {dur(c.length)}</span>
         </div>
       )}
+      {kept && <p className="kept-note num">{t('recKept', { d: short(addDays(c.date, plan.retention)) })}</p>}
 
       <div className="grid top mt">
         <section className="panel s7" aria-labelledby="tr-h">
@@ -189,29 +203,40 @@ export function CallDetail({ id }) {
                   const taken = c.doses.find((d) => d.med === m.id).taken
                   return (
                     <div key={m.id}>
-                      <dt>{m.name}<small style={{ display: 'block', fontSize: 12 }}>{pick(m.when)}</small></dt>
+                      <dt>{m.name}<small style={{ display: 'block', fontSize: 12 }}>{pick(WHEN[m.when])}</small></dt>
                       <dd>{taken ? t('taken') : <span className="bad">{t('missed')}</span>}</dd>
                     </div>
                   )
                 })}
                 <div><dt>{t('ate')}</dt><dd>{pick(c.meal)}</dd></div>
                 <div><dt>{t('slept')}</dt><dd className="num">{L.lang === 'bn' ? `প্রায় ${n(c.sleep, c.sleep % 1 ? 1 : 0)} ঘণ্টা` : `About ${c.sleep} h`}</dd></div>
-                <div><dt>{t('pain')}</dt><dd className="num">{pick(p.painSite)} {n(c.pain)}/{n(10)}<small>{t('usual')} {n(usual)}</small></dd></div>
+                <div><dt>{t('pain')}</dt><dd className="num">{pick(p.painSite)} <span className={painHigh(c) ? 'bad' : ''}>{n(c.pain)}/{n(10)}</span><small>{t('usual')} {n(usual)}</small></dd></div>
                 <div><dt>{t('mood')}</dt><dd>{pick(MOODS[c.mood])}</dd></div>
-                {c.concern && <div><dt>{L.lang === 'bn' ? 'চিন্তার কথা' : 'Worth noting'}</dt><dd className="bad">{pick(c.concern)}</dd></div>}
+                {flags.length > 0 && <div><dt>{t('why')}</dt><dd className="bad">{flags.map((f) => t(`flag_${f}`)).join(', ')}</dd></div>}
               </dl>
+
+              {words.length > 0 && (
+                <div className="signal">
+                  <h3 style={{ fontSize: 14, fontWeight: 600 }}>{t('words')}</h3>
+                  <Said words={words} />
+                </div>
+              )}
 
               <div className="signal">
                 <h3 style={{ fontSize: 14, fontWeight: 600 }}>{t('comparedNormal', { p: pick(p.pronoun) })}</h3>
                 <p className="num" style={{ marginTop: 8 }}>
-                  {t('answerTime')}: <span className={slow ? 'bad' : ''}>{n(c.delay, 1)} {t('sec')}</span>
-                  <span style={{ color: 'var(--muted)' }}> · {L.lang === 'bn' ? `স্বাভাবিক ${n(b.mean, 1)} সে., সীমা ${n(b.limit, 1)} সে.` : `normal ${b.mean} s, limit ${b.limit} s`}</span>
+                  {t('callLength')}: <span className={isShort ? 'bad' : ''}>{dur(c.length)}</span>
+                  <span style={{ color: 'var(--muted)' }}> · {t('usual')} {dur(b.length)}</span>
                 </p>
                 <div className="signal-bar" aria-hidden="true">
-                  <i style={{ width: `${(Math.min(c.delay, scaleMax) / scaleMax) * 100}%`, background: slow ? 'var(--negative)' : 'var(--accent)' }} />
-                  <b style={{ left: `${(b.limit / scaleMax) * 100}%` }} />
+                  <i style={{ width: `${(Math.min(c.length, scaleMax) / scaleMax) * 100}%`, background: isShort ? 'var(--negative)' : 'var(--accent)' }} />
+                  <b style={{ left: `${(b.length / scaleMax) * 100}%` }} />
                 </div>
-                <div className="signal-scale num"><span>{n(0)} {t('sec')}</span><span>{n(scaleMax)} {t('sec')}</span></div>
+                <div className="signal-scale num"><span>{dur(0)}</span><span>{dur(scaleMax)}</span></div>
+                <p className="num" style={{ marginTop: 12 }}>
+                  {t('pain')}: <span className={painHigh(c) ? 'bad' : ''}>{n(c.pain)}/{n(10)}</span>
+                  <span style={{ color: 'var(--muted)' }}> · {t('usual')} {n(usual)}</span>
+                </p>
               </div>
             </>
           ) : (
