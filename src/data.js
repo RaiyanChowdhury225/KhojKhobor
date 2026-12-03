@@ -34,7 +34,7 @@ export const parents = {
     age: 66,
     phone: { en: 'Nokia button phone', bn: 'নকিয়া বাটন ফোন' },
     initial: { en: 'A', bn: 'আ' },
-    tint: '#f2e7c9', tintInk: '#4d3d12', // identity only: a pale gold
+    tint: '#d2c4b4', tintInk: '#3f3326', // identity only: the palette's taupe (ink 7.2:1)
     pronoun: { en: 'her', bn: 'তাঁর' },
     painSite: { en: 'Knee', bn: 'হাঁটু' },
   },
@@ -45,7 +45,7 @@ export const parents = {
     age: 71,
     phone: { en: 'Symphony button phone', bn: 'সিম্ফনি বাটন ফোন' },
     initial: { en: 'A', bn: 'আ' },
-    tint: '#dbe6f3', tintInk: '#17345a', // identity only: a pale blue, about 170 degrees from Amma's
+    tint: '#aacddc', tintInk: '#1f2e3b', // identity only: the palette's light blue (ink 8.3:1)
     pronoun: { en: 'his', bn: 'তাঁর' },
     painSite: { en: 'Back', bn: 'কোমর' },
   },

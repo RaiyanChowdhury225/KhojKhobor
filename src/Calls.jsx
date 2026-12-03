@@ -229,7 +229,7 @@ export function CallDetail({ id, plan }) {
                   <span style={{ color: 'var(--muted)' }}> · {t('usual')} {dur(b.length)}</span>
                 </p>
                 <div className="signal-bar" aria-hidden="true">
-                  <i style={{ width: `${(Math.min(c.length, scaleMax) / scaleMax) * 100}%`, background: isShort ? 'var(--negative)' : 'var(--accent)' }} />
+                  <i style={{ width: `${(Math.min(c.length, scaleMax) / scaleMax) * 100}%`, background: isShort ? 'var(--negative)' : 'var(--chart-1)' }} />
                   <b style={{ left: `${(b.length / scaleMax) * 100}%` }} />
                 </div>
                 <div className="signal-scale num"><span>{dur(0)}</span><span>{dur(scaleMax)}</span></div>

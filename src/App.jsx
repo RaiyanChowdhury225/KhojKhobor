@@ -101,7 +101,7 @@ function Shell({ route, alerts, children }) {
             </div>
           </div>
           <div className="user">
-            <span className="avatar" style={{ background: '#e3ece9', color: '#174a44' }} aria-hidden="true">{pick(family.viewer.name).slice(0, 1)}</span>
+            <span className="avatar viewer" aria-hidden="true">{pick(family.viewer.name).slice(0, 1)}</span>
             <div>
               {pick(family.viewer.full)}
               <small>{L.lang === 'bn' ? `ছেলে · ${pick(family.viewer.place)}` : `Son · ${pick(family.viewer.place)}`}</small>

@@ -24,7 +24,7 @@ export const Icon = {
 export function Mark({ className = 'mark' }) {
   return (
     <svg className={className} viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="16" fill="#1b6e66" />
+      <circle cx="16" cy="16" r="16" style={{ fill: 'var(--accent)' }} />
       <path d="M9 19.5c2.2 2.6 4.6 3.9 7 3.9s4.8-1.3 7-3.9" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
       <circle cx="16" cy="11.5" r="3.2" fill="#fff" />
     </svg>
