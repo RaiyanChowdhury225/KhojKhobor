@@ -107,7 +107,6 @@ html[lang="bn"] .greeting { font-family: "Hind Siliguri", var(--font); font-weig
 /* ---------- grid: 12 x 77 + 11 x 16 = 1100 ---------- */
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); }
 .grid.top { align-items: start; }
-.home-tiles { margin-top: 48px; }
 .s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s6 { grid-column: span 6; }
 .s7 { grid-column: span 7; } .s8 { grid-column: span 8; } .s9 { grid-column: span 9; } .s12 { grid-column: span 12; }
 .mt { margin-top: var(--gap); }
@@ -139,7 +138,7 @@ html[lang="bn"] .greeting { font-family: "Hind Siliguri", var(--font); font-weig
 .kv > div + div { border-top: 1px solid var(--border); }
 .kv dt { color: var(--muted); flex: none; }
 .kv dd { text-align: right; }
-.kv dd .bad { color: var(--negative); font-weight: 500; }
+.kv dd .bad, dd.bad { color: var(--negative); font-weight: 500; }
 .kv dd small { color: var(--muted); font-size: 12px; margin-left: 4px; }
 
 /* the month strip: one square per day's call, each kind its own mark */
@@ -277,7 +276,7 @@ td .bad { color: var(--negative); }
 .wa { max-width: 380px; background: var(--raised); border: 1px solid var(--border); border-radius: 14px 14px 14px 4px; padding: 12px 14px; }
 .wa p + p { margin-top: 8px; }
 .wa small { display: block; text-align: right; color: var(--muted); font-size: 12px; margin-top: 6px; }
-.danger { color: var(--negative); border-color: #e9b9b3; }
+.danger { color: var(--text); border-color: var(--control); } /* red is kept for emergencies */
 
 /* ---------- saved calls, words, filters ---------- */
 .filter { display: flex; align-items: center; gap: 8px; }
@@ -331,7 +330,7 @@ textarea.input { height: auto; min-height: 64px; padding: 9px 12px; line-height:
 .msg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-inner); }
 .msg small { color: var(--muted); font-size: 12px; line-height: 16px; }
 .btn.icon { width: var(--control-height); padding: 0; }
-.rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--negative); }
+.rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--primary); }
 .note { color: var(--muted); font-size: 12px; margin-top: 12px; }
 .btn:disabled { color: var(--faint); background: var(--surface); cursor: not-allowed; }
 .wizard-foot { justify-content: space-between; flex-wrap: wrap; }
@@ -353,7 +352,6 @@ textarea.input { height: auto; min-height: 64px; padding: 9px 12px; line-height:
   .sub { font-size: 15px; line-height: 22px; }
   .title { flex-direction: column; align-items: stretch; gap: 16px; }
   .actions .btn { flex: 1; }
-  .home-tiles { margin-top: 24px; }
   .s6 { grid-column: span 12; }
   .tile { min-height: 104px; padding: 14px 16px; }
   .tile .value { font-size: 26px; line-height: 32px; }

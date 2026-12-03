@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { TODAY, DAYS, isoOf, calls, parents, parentIds, medicines, MOODS, WHEN, baseline, callsFor, statsFor, medStats, findings, flagsOf, wordsOf, painHigh, callShort, dosesTaken, dosesDue, isNightDose } from './data.js'
+import { TODAY, DAYS, isoOf, calls, parents, parentIds, medicines, MOODS, WHEN, baseline, callsFor, statsFor, medStats, findings, flagsOf, wordsOf, painHigh, callShort, dosesTaken, dosesDue, isNightDose, summary, urgentCall } from './data.js'
 import { useLang } from './i18n.jsx'
-import { Avatar, StatusPill, CardLink, Said, SheetSelect } from './ui.jsx'
+import { Avatar, Icon, StatusPill, CardLink, Said, SheetSelect, Strip, StripLegend, Calendar, CountUp, Meter } from './ui.jsx'
 import { useFamily } from './session.jsx'
 import { PhoneWaves } from './art.jsx'
 
@@ -30,6 +30,7 @@ function SampleInsights() {
 
   return (
     <div className="column">
+      <nav className="crumb desk-only" aria-label={t('breadcrumb')}><Icon.back /><a href="#/">{t('backToday')}</a></nav>
       <header className="title tight">
         <div>
           <h1 className="page-title">{t('insights')}</h1>
@@ -46,6 +47,31 @@ function SampleInsights() {
       </div>
       <section className="grid top" aria-label={t('daily')}>
         {parentIds.map((pid) => <DayCard key={pid} pid={pid} date={date} />)}
+      </section>
+
+      <h2 className="section-h">{t('monthNumbers')}</h2>
+      <section className="grid top">
+        <div className="tile s6">
+          <span className="label">{t('callsAnswered')}</span>
+          <span className="value big"><CountUp value={summary.answered} format={(v) => n(v)} /><small>{t('of')} {n(summary.total)}</small></span>
+          <Meter value={summary.answered} max={summary.total} />
+          <span className="caption">{t('last30')}</span>
+        </div>
+        <div className="tile s6">
+          <span className="label">{t('dosesTaken')}</span>
+          <span className="value big"><CountUp value={summary.dosesTaken7} format={(v) => n(v)} /><small>{t('of')} {n(summary.dosesDue7)}</small></span>
+          <Meter value={summary.dosesTaken7} max={summary.dosesDue7} />
+          <span className="caption">{t('last7')} · {L.lang === 'bn' ? `আব্বা ${n(summary.missed7)}টি খাননি` : `Abba missed ${summary.missed7}`}</span>
+        </div>
+        {parentIds.map((pid) => (
+          <div key={pid} className="panel s6">
+            <header><h3 className="panel-h">{pick(parents[pid].call)} · {t('thirtyDays')}</h3></header>
+            <div className="desk-only"><Strip pid={pid} /></div>
+            <div className="phone-only"><Calendar pid={pid} /></div>
+            <StripLegend />
+          </div>
+        ))}
+        <div className="panel s12"><SignalsChart /></div>
       </section>
 
       <h2 className="section-h">{t('last30')}</h2>
@@ -99,10 +125,10 @@ function DayCard({ pid, date }) {
           <h3 id={`day-${pid}`} className="who-name lg">{pick(p.call)} · {pick(p.name)}</h3>
           <p>{day(date)}</p>
         </div>
-        <StatusPill status={c.status} />
+        <StatusPill call={c} />
       </div>
       <dl className="kv">
-        <div><dt>{t('answered')}</dt><dd className="num">{c.answered ? t('answeredAt', { t: clock(c.time) }) : <span className="bad">{t('notAnswered', { n: n(c.tries) })}</span>}</dd></div>
+        <div><dt>{t('answered')}</dt><dd className="num">{c.answered ? t('answeredAt', { t: clock(c.time) }) : <span className="warn-text">{t('notAnswered', { n: n(c.tries) })}</span>}</dd></div>
         {c.answered && (
           <>
             <div>
@@ -112,10 +138,10 @@ function DayCard({ pid, date }) {
                 {missed.length > 0 && <small className="bad-small">{t('missed')}: {missed.map((m) => m.drug).join(', ')}</small>}
               </dd>
             </div>
-            <div><dt>{t('callLength')}</dt><dd className="num"><span className={callShort(c) ? 'bad' : ''}>{dur(c.length)}</span><small>{t('usual')} {dur(b.length)}</small></dd></div>
-            <div><dt>{t('pain')}</dt><dd className="num">{pick(p.painSite)} <span className={painHigh(c) ? 'bad' : ''}>{n(c.pain)}/{n(10)}</span><small>{t('usual')} {n(b.pain)}</small></dd></div>
+            <div><dt>{t('callLength')}</dt><dd className="num"><span className={callShort(c) ? 'warn-text' : ''}>{dur(c.length)}</span><small>{t('usual')} {dur(b.length)}</small></dd></div>
+            <div><dt>{t('pain')}</dt><dd className="num">{pick(p.painSite)} <span className={painHigh(c) ? 'warn-text' : ''}>{n(c.pain)}/{n(10)}</span><small>{t('usual')} {n(b.pain)}</small></dd></div>
             <div><dt>{t('mood')}</dt><dd>{pick(MOODS[c.mood])}</dd></div>
-            {flags.length > 0 && <div><dt>{t('why')}</dt><dd className="bad">{flags.map((f) => t(`flag_${f}`)).join(', ')}</dd></div>}
+            {flags.length > 0 && <div><dt>{t('why')}</dt><dd className={urgentCall(c) ? 'bad' : 'warn-text'}>{flags.map((f) => t(`flag_${f}`)).join(', ')}</dd></div>}
           </>
         )}
       </dl>
@@ -213,6 +239,58 @@ function LengthChart() {
       </div>
       <p className="chart-sub">{t('lengthChartSub')}</p>
       <div className="inner"><div className="chart" ref={ref} /></div>
+    </>
+  )
+}
+
+function SignalsChart() {
+  const bars = useRef(null)
+  const pain = useRef(null)
+  const legend = useRef(null)
+  const L = useLang()
+  const { t, n, short, pick } = L
+  useEffect(() => {
+    const draw = () => {
+      if (!window.Charts || !bars.current) return
+      const days = Array.from({ length: DAYS }, (_, i) => isoOf(i))
+      const labels = days.map((d) => short(d))
+      const tick = (v) => n(v, v % 1 ? 1 : 0)
+      const run = findings.find((f) => f.type === 'streak' && f.ongoing)
+      window.Charts.bars(bars.current, {
+        labels,
+        values: days.map((d) => calls.filter((c) => c.date === d).reduce((s, c) => s + dosesDue(c) - dosesTaken(c), 0)),
+        format: (v) => `${n(v)} ${t('dosesMissed').toLowerCase()}`,
+        tickFormat: (v) => (v % 1 ? '' : n(v)), // doses are whole numbers
+        height: 160,
+        annotations: run ? [{ at: days.indexOf(run.date), label: t('ranOut') }] : [],
+      })
+      window.Charts.line(pain.current, {
+        labels,
+        series: parentIds.map((pid) => ({ name: pick(parents[pid].call), values: callsFor(pid).map((c) => c.pain) })),
+        format: (v) => `${n(v)}/${n(10)}`,
+        tickFormat: tick,
+        yTicks: [0, 5, 10],
+        height: 150,
+        legend: legend.current,
+      })
+    }
+    draw()
+    document.fonts?.ready.then(draw)
+    window.addEventListener('resize', draw)
+    return () => window.removeEventListener('resize', draw)
+  }, [L.lang])
+  return (
+    <>
+      <div className="chart-head">
+        <h2>{t('chartTitle')}</h2>
+        <p>{t('chartSub')}</p>
+      </div>
+      <div className="inner"><div className="chart" ref={bars} /></div>
+      <div className="chart-head mt">
+        <p>{t('painChartSub')}</p>
+        <div ref={legend} />
+      </div>
+      <div className="inner"><div className="chart" ref={pain} /></div>
     </>
   )
 }

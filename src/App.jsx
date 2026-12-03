@@ -22,7 +22,7 @@ const parse = () => {
   return { view: 'today' }
 }
 // sub-screens slide in from the right and get a back arrow in the phone header
-const BACK = { call: '#/calls', setup: '#/plan', profile: '#/plan' }
+const BACK = { call: '#/calls', setup: '#/plan', profile: '#/plan', calls: '#/', insights: '#/', alerts: '#/' }
 
 export default function App() {
   const [lang, setLang] = useState(() => {
@@ -82,10 +82,10 @@ export default function App() {
     <LangContext.Provider value={lc}>
       <FamilyContext.Provider value={fam}>
         <Shell route={route} alerts={shownAlerts}>
-          <main key={key} className={`screen ${BACK[route.view] ? 'slide' : 'fade'}`}>
+          <main key={key} className={`screen ${BACK[route.view] && BACK[route.view] !== '#/' ? 'slide' : 'fade'}`}>
             {route.view === 'today' && <Today alerts={shownAlerts} plan={plan} onDemo={openDemo} />}
-            {route.view === 'calls' && <CallList plan={plan} />}
-            {route.view === 'call' && <CallDetail id={route.id} plan={plan} />}
+            {route.view === 'calls' && <CallList plan={plan} onDemo={openDemo} />}
+            {route.view === 'call' && <CallDetail id={route.id} plan={plan} alerts={shownAlerts} setHandled={setHandled} />}
             {route.view === 'alerts' && <Alerts alerts={shownAlerts} setHandled={setHandled} justHandled={justHandled} />}
             {route.view === 'plan' && <CarePlan plan={plan} setPlan={setPlan} />}
             {route.view === 'insights' && <Insights />}

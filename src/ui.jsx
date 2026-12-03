@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { parents, statusOf, callsFor, TODAY } from './data.js'
+import { parents, statusOf, callsFor, TODAY, urgentCall } from './data.js'
 import { useLang } from './i18n.jsx'
 import { useFamily } from './session.jsx'
 
@@ -21,6 +21,7 @@ export const Icon = {
   chevron: () => (<svg viewBox="0 0 12 12" {...stroke}><path d="M4.5 2.5 8 6l-3.5 3.5" /></svg>),
   back: () => (<svg viewBox="0 0 12 12" {...stroke} width="12" height="12"><path d="M7.5 2.5 4 6l3.5 3.5" /></svg>),
   down: () => (<svg viewBox="0 0 12 12" {...stroke}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>),
+  alert: () => (<svg viewBox="0 0 16 16" {...stroke}><path d="M8 2.2 14.2 13H1.8z" /><path d="M8 6.5v3M8 11.3v.2" /></svg>),
   check: () => (<svg viewBox="0 0 16 16" {...stroke}><path d="m3.5 8.5 3 3 6-7" /></svg>),
   user: () => (<svg viewBox="0 0 16 16" {...stroke}><circle cx="8" cy="5.5" r="2.8" /><path d="M2.8 14c.6-2.9 2.7-4.4 5.2-4.4s4.6 1.5 5.2 4.4" /></svg>),
   end: () => (<svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.6 9.6c3.6-3.1 9.2-3.1 12.8 0l-1.6 1.9-2.6-1.1v-1.6a8 8 0 0 0-4.4 0v1.6l-2.6 1.1z" /></svg>),
@@ -186,10 +187,10 @@ export function Said({ words }) {
   )
 }
 
-export function StatusPill({ status }) {
+export function StatusPill({ call }) {
   const { t } = useLang()
-  const cls = status === 'fine' ? 'pos' : status === 'attention' ? 'neg' : 'warn'
-  return <span className={`pill ${cls}`}>{t(status)}</span>
+  const cls = call.status === 'fine' ? 'pos' : urgentCall(call) ? 'neg' : 'warn'
+  return <span className={`pill ${cls}`}>{t(call.status)}</span>
 }
 
 export const kindOf = (c) => {

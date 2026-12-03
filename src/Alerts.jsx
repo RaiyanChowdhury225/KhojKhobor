@@ -1,4 +1,4 @@
-import { parents, callsFor } from './data.js'
+import { parents, callsFor, alertHead } from './data.js'
 import { useLang } from './i18n.jsx'
 import { Avatar, Icon, kindOf } from './ui.jsx'
 import { useFamily } from './session.jsx'
@@ -25,6 +25,7 @@ export default function Alerts({ alerts, setHandled, justHandled }) {
 
   return (
     <div className="column">
+      <nav className="crumb desk-only" aria-label={t('breadcrumb')}><Icon.back /><a href="#/">{t('backToday')}</a></nav>
       <header className="title tight">
         <div>
           <h1 className="page-title">{t('alerts')}</h1>
@@ -43,12 +44,12 @@ export default function Alerts({ alerts, setHandled, justHandled }) {
       {open.map((a) => {
         const recent = callsFor(a.pid).slice(-7)
         return (
-          <article key={a.id} className="panel alert rise" style={{ '--i': 1 }}>
+          <article key={a.id} className="panel alert open rise" style={{ '--i': 1 }}>
             <div>
               <div className="lane-head" style={{ marginBottom: 8 }}>
                 <Avatar pid={a.pid} size="lg" />
                 <div>
-                  <h3>{pick(parents[a.pid].call)}: {pick(a.title)}</h3>
+                  <h3><Icon.alert />{pick(alertHead(a))}</h3>
                   <p className="when num">{day(a.date)} · {clock(a.time)}</p>
                 </div>
               </div>
@@ -77,7 +78,7 @@ export default function Alerts({ alerts, setHandled, justHandled }) {
               <div className="lane-head" style={{ marginBottom: 4 }}>
                 <Avatar pid={a.pid} />
                 <div>
-                  <h3 style={{ fontSize: 15, lineHeight: '22px' }}>{pick(parents[a.pid].call)}: {pick(a.title)}</h3>
+                  <h3 style={{ fontSize: 15, lineHeight: '22px' }}>{pick(alertHead(a))}</h3>
                   <p className="when num">{day(a.date)} · {clock(a.time)}</p>
                 </div>
               </div>

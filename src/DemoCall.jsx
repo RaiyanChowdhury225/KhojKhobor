@@ -3,6 +3,7 @@ import { todayCall, transcriptFor, medicines, MOODS, flagsOf, wordsOf, usualPain
 import { useLang } from './i18n.jsx'
 import { Icon } from './ui.jsx'
 import { Portrait } from './art.jsx'
+import { useFamily } from './session.jsx'
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -14,6 +15,7 @@ export function Wave() {
 export default function DemoCall({ pid = 'abba', onClose }) {
   const L = useLang()
   const { t, pick, n, dur, clock } = L
+  const { sample } = useFamily() // only the sample family has this call in its history
   const c = todayCall(pid)
   const p = parents[pid]
   const lines = transcriptFor(c)
@@ -107,14 +109,14 @@ export default function DemoCall({ pid = 'abba', onClose }) {
               const taken = c.doses.find((d) => d.med === m.id).taken
               return <div key={m.id}><dt>{m.name}</dt><dd>{taken ? t('taken') : <span className="bad">{t('missed')}</span>}</dd></div>
             })}
-            <div><dt>{t('pain')}</dt><dd className="num"><span className={painHigh(c) ? 'bad' : ''}>{n(c.pain)}/{n(10)}</span><small>{t('usual')} {n(usualPain(pid))}</small></dd></div>
+            <div><dt>{t('pain')}</dt><dd className="num"><span className={painHigh(c) ? 'warn-text' : ''}>{n(c.pain)}/{n(10)}</span><small>{t('usual')} {n(usualPain(pid))}</small></dd></div>
             <div><dt>{t('mood')}</dt><dd>{pick(MOODS[c.mood])}</dd></div>
             {words.length > 0 && <div><dt>{t('words')}</dt><dd className="bad">{words.filter((w) => w.kind !== 'pain').map((w) => pick(w.label)).join(', ')}</dd></div>}
           </dl>
           {flags.length > 0 && <p className="summary-alert"><span className="pill neg">{t('attention')}</span>{t('demoAlertSent')}</p>}
           <div className="summary-acts">
-            <a className="btn primary" href={`#/calls/${c.id}`} onClick={onClose}>{t('seeCall')}</a>
-            <button className="btn" onClick={onClose}>{t('close')}</button>
+            {sample && <a className="btn primary" href={`#/calls/${c.id}`} onClick={onClose}>{t('seeCall')}</a>}
+            <button className={`btn${sample ? '' : ' primary'}`} onClick={onClose}>{t('close')}</button>
           </div>
         </section>
       )}

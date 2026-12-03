@@ -36,6 +36,7 @@ export const parents = {
     initial: { en: 'A', bn: 'আ' },
     tint: '#d2c4b4', tintInk: '#3f3326', // identity only: the palette's taupe (ink 7.2:1)
     pronoun: { en: 'her', bn: 'তাঁর' },
+    subject: { en: 'She', bn: 'তিনি' },
     painSite: { en: 'Knee', bn: 'হাঁটু' },
   },
   abba: {
@@ -47,6 +48,7 @@ export const parents = {
     initial: { en: 'A', bn: 'আ' },
     tint: '#aacddc', tintInk: '#1f2e3b', // identity only: the palette's light blue (ink 8.3:1)
     pronoun: { en: 'his', bn: 'তাঁর' },
+    subject: { en: 'He', bn: 'তিনি' },
     painSite: { en: 'Back', bn: 'কোমর' },
   },
 }
@@ -133,6 +135,7 @@ export const dosesTaken = (c) => (c.doses ? c.doses.filter((d) => d.taken).lengt
 export const dosesDue = (c) => (c.doses ? c.doses.length : 0)
 const mean = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0)
 
+export const missedMeds = (c) => (c.doses ? medicines[c.pid].filter((m) => !c.doses.find((d) => d.med === m.id).taken) : [])
 export const callsFor = (pid) => calls.filter((c) => c.pid === pid)
 export const todayCall = (pid) => calls.find((c) => c.pid === pid && c.date === TODAY)
 
@@ -165,6 +168,7 @@ export const alerts = [
       en: 'Abba has not taken his Amlodipine 5 mg since Friday night. He says the strip ran out and he has not been to the bazar. He also says he slept badly and his head feels heavy.',
       bn: 'শুক্রবার রাত থেকে আব্বা অ্যামলোডিপিন ৫ মি.গ্রা. খাননি। তিনি বলছেন ওষুধের পাতা শেষ, বাজারে যাওয়া হয়নি। আরও বলছেন ঘুম ভালো হয়নি, মাথা ভার ভার লাগে।',
     },
+    short: { en: 'The strip ran out. He says his head feels heavy.', bn: 'ওষুধের পাতা শেষ। বলছেন মাথা ভার ভার লাগে।' },
     sent: { en: 'Sent to Tanvir (WhatsApp) and Nusrat (SMS) at 9:45', bn: 'সকাল ৯:৪৫-এ তানভীর (হোয়াটসঅ্যাপ) ও নুসরাতকে (এসএমএস) পাঠানো হয়েছে' },
   },
   {
@@ -271,12 +275,20 @@ const LEXICON = [
   { re: /খারাপ লাগছে|ভালো না/, kind: 'mood', label: { en: 'feels unwell', bn: 'খারাপ লাগছে' } },
   { re: /ক্লান্ত/, kind: 'mood', label: { en: 'tired', bn: 'ক্লান্ত' } },
   { re: /ঘুম ভালো হয়নি/, kind: 'mood', label: { en: 'slept badly', bn: 'ঘুম ভালো হয়নি' } },
+  // emergencies: these open an urgent alert at once (ড় may be typed as one letter or as ড plus a dot)
+  { re: /প(ড়|ড়)ে গ/, kind: 'urgent', label: { en: 'fell', bn: 'পড়ে গেছেন' } },
+  { re: /বুকে? (খুব )?ব্যথা/, kind: 'urgent', label: { en: 'chest pain', bn: 'বুকে ব্যথা' } },
+  { re: /শ্বাস (নিতে )?(পারছি না|কষ্ট)|দম (বন্ধ|নিতে পারছি না)/, kind: 'urgent', label: { en: 'can’t breathe', bn: 'শ্বাস নিতে কষ্ট' } },
 ]
+const wordsIn = (bn) => LEXICON.filter((w) => w.re.test(bn))
+const isUrgent = (bn) => wordsIn(bn).some((w) => w.kind === 'urgent')
+console.assert(isUrgent('কাল রাতে বাথরুমে পড়ে গিয়েছিলাম') && isUrgent('বুকে ব্যথা করছে') && isUrgent('শ্বাস নিতে পারছি না'), 'urgent words are caught')
+console.assert(!isUrgent('আলহামদুলিল্লাহ, ভালো আছি') && !isUrgent('হাঁটুর ব্যথাটা আজ একটু বেশি'), 'ordinary words are not urgent')
 export function wordsOf(c) {
   const out = []
   for (const line of transcriptFor(c)) {
     if (line.who !== 'p') continue
-    for (const w of LEXICON) if (w.re.test(line.bn) && !out.some((o) => o.label === w.label)) out.push({ kind: w.kind, label: w.label, line })
+    for (const w of wordsIn(line.bn)) if (!out.some((o) => o.label === w.label)) out.push({ kind: w.kind, label: w.label, line })
   }
   return out
 }
@@ -297,6 +309,25 @@ export function statusOf(c) {
   return flagsOf(c).length ? 'attention' : 'fine'
 }
 for (const c of calls) c.status = statusOf(c)
+// red is kept for acting now: a missed dose or worrying words; pain or a short call alone is amber
+export const urgentCall = (c) => c.status === 'attention' && flagsOf(c).some((f) => f === 'missed' || f === 'words')
+
+// an emergency word in today's call opens an urgent alert at the top of the list
+for (const pid of parentIds) {
+  const c = todayCall(pid)
+  const u = c && wordsOf(c).find((w) => w.kind === 'urgent')
+  if (!u) continue
+  const p = parents[pid]
+  alerts.unshift({
+    id: `urgent-${c.id}`, pid, date: c.date, time: c.time, open: true, callId: c.id, urgent: true,
+    title: { en: `Urgent: call ${p.call.en} now`, bn: `জরুরি: এখনই ${p.call.bn}কে ফোন দিন` },
+    short: { en: `${p.subject.en} said: “${u.line.en}”`, bn: `${p.subject.bn} বলেছেন: “${u.line.bn}”` },
+    detail: { en: `${p.subject.en} said: “${u.line.en}”`, bn: `${p.subject.bn} বলেছেন: “${u.line.bn}”` },
+    sent: { en: 'Sent to everyone in the family at once', bn: 'পরিবারের সবাইকে সাথে সাথে পাঠানো হয়েছে' },
+  })
+}
+// the heading an alert shows on the home banner and the Alerts screen
+export const alertHead = (a) => (a.urgent ? a.title : { en: `${parents[a.pid].call.en}: ${a.title.en}`, bn: `${parents[a.pid].call.bn}: ${a.title.bn}` })
 
 // ---------- recordings: transcripts are always kept, recordings for the retention setting ----------
 export const addDays = (iso, d) => new Date(dateOf(iso).getTime() + d * DAY_MS).toISOString().slice(0, 10)
