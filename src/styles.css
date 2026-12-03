@@ -339,14 +339,7 @@ textarea.input { height: auto; min-height: 64px; padding: 9px 12px; line-height:
 
 /* ---------- tablet and phone ---------- */
 @media (max-width: 1100px) {
-  .app { grid-template-columns: minmax(0, 1fr); }
-  .sidebar { position: fixed; inset: 0; z-index: 30; width: 100%; height: 100%; background: var(--ground); border: 0; transform: translateX(-100%); transition: transform 200ms var(--ease-out); visibility: hidden; }
-  .sidebar.open { transform: none; visibility: visible; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 16px; border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--ground); z-index: 20; }
-  .topbar .brand { padding: 0; }
-  .btn.sheet-close { display: inline-flex; }
   .canvas { padding: 0 24px 48px; }
-  .topbar { margin: 0 -24px; }
   .title { padding-top: 32px; }
   .s3 { grid-column: span 6; }
   .s9, .s4, .s5, .s7, .s8, .s3.side { grid-column: span 12; }
@@ -355,7 +348,6 @@ textarea.input { height: auto; min-height: 64px; padding: 9px 12px; line-height:
 }
 @media (max-width: 760px) {
   .canvas { padding: 0 16px 40px; }
-  .topbar { margin: 0 -16px; }
   .greeting { font-size: 30px; line-height: 1.12; }
   html[lang="bn"] .greeting { font-size: 26px; }
   .sub { font-size: 15px; line-height: 22px; }
@@ -392,7 +384,8 @@ textarea.input { height: auto; min-height: 64px; padding: 9px 12px; line-height:
   .callrow small { grid-column: 2 / 4; color: var(--muted); font-size: 13px; }
   .callrow .avatar { grid-row: span 2; width: 28px; height: 28px; font-size: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
+/* reduced motion: every animation stops and shows its final frame, which is always the element's resting state */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 
 /* Bangla script needs a step more size to stay readable at small sizes */
 html[lang="bn"] :is(.caption, .meta, .legend, .strip-axis, .strip-title small, .q-label, .kv dd small, .rowcard small, .when, .sent, .contact small, .lane-head p, .user small, .scope span, .lang > span, .pill, th, .signal-scale, .mini-strip em, .line .speaker, .resolution small, .wa small, .chart-head p, .kept-note, .cell-sub, .chart-sub, .sample figcaption, .msg small, .note) { font-size: 13px; line-height: 18px; }

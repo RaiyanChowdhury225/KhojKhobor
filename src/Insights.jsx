@@ -1,9 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { TODAY, DAYS, isoOf, calls, parents, parentIds, medicines, MOODS, WHEN, baseline, callsFor, statsFor, medStats, findings, flagsOf, wordsOf, painHigh, callShort, dosesTaken, dosesDue, isNightDose } from './data.js'
 import { useLang } from './i18n.jsx'
-import { Avatar, StatusPill, CardLink, Said } from './ui.jsx'
+import { Avatar, StatusPill, CardLink, Said, SheetSelect } from './ui.jsx'
+import { useFamily } from './session.jsx'
+import { PhoneWaves } from './art.jsx'
 
 export default function Insights() {
+  const fam = useFamily()
+  const { t } = useLang()
+  if (!fam.sample) {
+    return (
+      <div className="column">
+        <header className="title tight"><div><h1 className="page-title">{t('insights')}</h1></div></header>
+        <div className="panel empty-state rise">
+          <PhoneWaves className="scene-small" />
+          <h2>{t('noInsightsTitle')}</h2>
+          <p>{t('noInsightsYet')}</p>
+        </div>
+      </div>
+    )
+  }
+  return <SampleInsights />
+}
+
+function SampleInsights() {
   const L = useLang()
   const { t, pick, n, day } = L
   const [date, setDate] = useState(TODAY)
@@ -19,12 +39,10 @@ export default function Insights() {
 
       <div className="toolbar">
         <h2 className="section-h flush">{t('daily')}</h2>
-        <div className="filter">
-          <label htmlFor="insight-day">{t('dayLabel')}</label>
-          <select id="insight-day" className="input" value={date} onChange={(e) => setDate(e.target.value)}>
-            {Array.from({ length: DAYS }, (_, i) => isoOf(DAYS - 1 - i)).map((d) => <option key={d} value={d}>{day(d, { weekday: 'short', day: 'numeric', month: 'short' })}</option>)}
-          </select>
-        </div>
+        <SheetSelect
+          id="insight-day" label={t('dayLabel')} value={date} onChange={setDate}
+          options={Array.from({ length: DAYS }, (_, i) => isoOf(DAYS - 1 - i)).map((d) => ({ value: d, label: day(d, { weekday: 'short', day: 'numeric', month: 'short' }) }))}
+        />
       </div>
       <section className="grid top" aria-label={t('daily')}>
         {parentIds.map((pid) => <DayCard key={pid} pid={pid} date={date} />)}

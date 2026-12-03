@@ -1,13 +1,18 @@
 import { useState } from 'react'
-import { parents, parentIds, family, WHEN, RETENTION, todayCall, missedStreak } from './data.js'
+import { WHEN, RETENTION, todayCall, missedStreak } from './data.js'
 import { useLang } from './i18n.jsx'
 import { Avatar, Icon, PhoneLine } from './ui.jsx'
 import { TimeSelect, VoicePicker } from './Setup.jsx'
+import { useFamily } from './session.jsx'
 
 export default function CarePlan({ plan, setPlan }) {
   const L = useLang()
   const { t, pick, n, clock } = L
   const bn = L.lang === 'bn'
+  const fam = useFamily()
+  const parentIds = fam.ids
+  const parents = Object.fromEntries(fam.ids.map((pid) => [pid, fam.who(pid)]))
+  const family = fam
   const [time, setTime] = useState(plan.time)
   const [first, setFirst] = useState(plan.order[0])
   const [retries, setRetries] = useState(plan.retries)
@@ -16,10 +21,12 @@ export default function CarePlan({ plan, setPlan }) {
   const [retention, setRetention] = useState(plan.retention)
   const [voiceSaved, setVoiceSaved] = useState(false)
   const order = [first, ...parentIds.filter((k) => k !== first)]
-  const [p1, p2] = plan.order.map((k) => pick(parents[k].call))
+  const [p1, p2 = p1] = plan.order.map((k) => pick(parents[k].call))
+  const names = plan.order.map((k) => pick(parents[k].call)).join(bn ? ' ও ' : ' and ')
   const amma = todayCall('amma')
+  const contactsOn = (id) => contacts[id] ?? true
   const streak = missedStreak('abba', 'amlodipine')
-  const [contacts, setContacts] = useState({ tanvir: true, nusrat: true, rafiq: true })
+  const [contacts, setContacts] = useState({})
   const [paused, setPaused] = useState(false)
 
   return (
@@ -33,7 +40,7 @@ export default function CarePlan({ plan, setPlan }) {
               : `${pick(family.name)} · Every morning at ${clock(plan.time)}, ${p1} first, then ${p2}.`}
           </p>
         </div>
-        <div className="actions"><a className="btn" href="#/setup"><Icon.setup />{t('editSetup')}</a></div>
+        <div className="actions"><a className="btn" href="#/setup"><Icon.setup />{t('editSetup')}</a><a className="btn" href="#/profile"><Icon.user />{t('profile')}</a></div>
       </header>
 
       <div style={{ marginTop: 24 }}>
@@ -97,7 +104,7 @@ export default function CarePlan({ plan, setPlan }) {
         <section className="set-row">
           <div className="set-label">
             <h2>{bn ? 'কে খবর পাবে' : 'Who hears about it'}</h2>
-            <p>{bn ? 'কোনো সমস্যা হলে সবাই একসাথে খবর পায়। কেউ ১৫ মিনিটে সাড়া না দিলে রফিক চাচাকে ফোন করা হয়।' : 'Everyone on the list hears about an alert at once. If nobody responds in 15 minutes, Rafiq Chacha gets a call.'}</p>
+            <p>{fam.sample ? (bn ? 'কোনো সমস্যা হলে সবাই একসাথে খবর পায়। কেউ ১৫ মিনিটে সাড়া না দিলে রফিক চাচাকে ফোন করা হয়।' : 'Everyone on the list hears about an alert at once. If nobody responds in 15 minutes, Rafiq Chacha gets a call.') : t('whoHearsNew')}</p>
           </div>
           <div className="set-panel">
             {family.contacts.map((c) => (
@@ -107,13 +114,13 @@ export default function CarePlan({ plan, setPlan }) {
                   <small>{pick(c.rel)}</small>
                   <small>{pick(c.how)}</small>
                 </div>
-                <input type="checkbox" className="switch" checked={contacts[c.id]} onChange={(e) => setContacts({ ...contacts, [c.id]: e.target.checked })} aria-label={pick(c.name)} />
+                <input type="checkbox" className="switch" checked={contactsOn(c.id)} onChange={(e) => setContacts({ ...contacts, [c.id]: e.target.checked })} aria-label={pick(c.name)} />
               </label>
             ))}
           </div>
         </section>
 
-        <section className="set-row">
+        {fam.sample && <section className="set-row">
           <div className="set-label">
             <h2>{bn ? 'প্রতিদিনের খবর' : 'Daily summary'}</h2>
             <p>{bn ? 'প্রতিদিন কলের পর তানভীরের হোয়াটসঅ্যাপে এভাবে আসে।' : 'This is how it arrives on Tanvir’s WhatsApp after each morning’s calls.'}</p>
@@ -136,12 +143,12 @@ export default function CarePlan({ plan, setPlan }) {
               <small className="num">{clock(9 * 60 + 45)}</small>
             </div>
           </div>
-        </section>
+        </section>}
 
         <section className="set-row">
           <div className="set-label">
             <h2>{bn ? 'কণ্ঠ আর সম্মতি' : 'Voice and consent'}</h2>
-            <p>{bn ? 'আম্মা আর আব্বা ২৮ অক্টোবর প্রথম কলে রেকর্ড করা সম্মতি দিয়েছেন।' : 'Amma and Abba both gave recorded consent on their first call, 28 October.'}</p>
+            <p>{fam.sample ? (bn ? 'আম্মা আর আব্বা ২৮ অক্টোবর প্রথম কলে রেকর্ড করা সম্মতি দিয়েছেন।' : 'Amma and Abba both gave recorded consent on their first call, 28 October.') : t('consentPending', { p: names })}</p>
           </div>
           <div className="set-panel">
             <VoicePicker idPrefix="plan" value={voice} onChange={(v) => { setVoice(v); setVoiceSaved(false) }} />
@@ -163,15 +170,15 @@ export default function CarePlan({ plan, setPlan }) {
         <section className="set-row">
           <div className="set-label">
             <h2>{bn ? 'কল বন্ধ রাখা' : 'Pause calls'}</h2>
-            <p>{bn ? 'যেমন, আম্মা-আব্বা ঢাকায় আপনার কাছে বেড়াতে এলে।' : 'For example, while Amma and Abba visit you in Dhaka.'}</p>
+            <p>{t('pauseExample', { p: names })}</p>
           </div>
           <div className="set-panel">
             <p>{paused
               ? (bn ? 'কল বন্ধ আছে। আবার চালু না করা পর্যন্ত কাউকে কল করা হবে না।' : 'Calls are paused. Nobody will be called until you turn them back on.')
-              : (bn ? 'আবার চালু না করা পর্যন্ত আম্মা বা আব্বাকে কোনো কল করা হবে না, আর কোনো সতর্কতাও আসবে না।' : 'Neither Amma nor Abba will be called, and no alerts will be sent, until you turn calls back on.')}</p>
+              : t('pauseWarn', { p: names })}</p>
             <div className="set-foot">
               <button className={`btn ${paused ? '' : 'danger'}`} onClick={() => setPaused(!paused)}>
-                {paused ? (bn ? 'আবার চালু করুন' : 'Turn calls back on') : (bn ? 'আম্মা ও আব্বার কল বন্ধ করুন' : 'Pause calls to Amma and Abba')}
+                {paused ? t('resumeCalls') : t('pauseCallsTo', { p: names })}
               </button>
             </div>
           </div>

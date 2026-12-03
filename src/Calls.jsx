@@ -1,11 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { calls, parents, medicines, dosesTaken, dosesDue, baseline, transcriptFor, MOODS, usualPain, DAYS, isoOf, WHEN, recordingKept, addDays, flagsOf, wordsOf, painHigh, callShort } from './data.js'
+import { TODAY, calls, parents, medicines, dosesTaken, dosesDue, baseline, transcriptFor, MOODS, usualPain, DAYS, isoOf, WHEN, recordingKept, addDays, flagsOf, wordsOf, painHigh, callShort } from './data.js'
 import { useLang } from './i18n.jsx'
-import { Avatar, StatusPill, Icon, PhoneLine, Said } from './ui.jsx'
+import { Avatar, StatusPill, Icon, PhoneLine, Said, SheetSelect } from './ui.jsx'
+import { useFamily } from './session.jsx'
+import { PhoneWaves } from './art.jsx'
 
 const PAGE = 14
 
 export function CallList({ plan }) {
+  const fam = useFamily()
+  if (!fam.sample) return <NoCallsYet plan={plan} />
+  return <SampleCallList plan={plan} />
+}
+
+// a family that has just signed up has no calls yet
+function NoCallsYet({ plan }) {
+  const { t, n, at } = useLang()
+  return (
+    <div className="column">
+      <header className="title tight"><div><h1 className="page-title">{t('calls')}</h1></div></header>
+      <div className="panel empty-state rise">
+        <PhoneWaves className="scene-small" />
+        <h2>{t('noCallsTitle')}</h2>
+        <p>{t('noCallsYet', { t: at(plan.time) })} {plan.retention ? t('callsSaved', { r: n(plan.retention) }) : t('callsSavedNoRec')}</p>
+      </div>
+    </div>
+  )
+}
+
+function SampleCallList({ plan }) {
   const L = useLang()
   const { t, pick, n, day, short, clock, dur } = L
   const [who, setWho] = useState('all')
@@ -20,6 +43,13 @@ export function CallList({ plan }) {
     ? <span className={dosesTaken(c) < dosesDue(c) ? 'bad' : ''}>{n(dosesTaken(c))} {t('of')} {n(dosesDue(c))}</span>
     : <span className="dash">–</span>)
   const keptLabel = (c) => t(!c.answered ? 'keptLog' : recordingKept(c, plan.retention) ? 'keptRec' : 'keptTranscript')
+  // the phone list, grouped by day: Today, Yesterday, 28 Nov
+  const groups = []
+  for (const c of visible) {
+    const g = groups.at(-1)
+    if (g && g[0] === c.date) g[1].push(c); else groups.push([c.date, [c]])
+  }
+  const dayName = (d) => (d === TODAY ? t('today') : d === addDays(TODAY, -1) ? t('yesterday') : short(d))
 
   return (
     <div className="column">
@@ -38,13 +68,11 @@ export function CallList({ plan }) {
             </button>
           ))}
         </div>
-        <div className="filter">
-          <label htmlFor="day">{t('date')}</label>
-          <select id="day" className="input" value={date} onChange={(e) => { setDate(e.target.value); setShown(PAGE) }}>
-            <option value="all">{t('allDays')}</option>
-            {Array.from({ length: DAYS }, (_, i) => isoOf(DAYS - 1 - i)).map((d) => <option key={d} value={d}>{day(d, { weekday: 'short', day: 'numeric', month: 'short' })}</option>)}
-          </select>
-        </div>
+        <SheetSelect
+          id="day" label={t('date')} value={date}
+          options={[{ value: 'all', label: t('allDays') }, ...Array.from({ length: DAYS }, (_, i) => isoOf(DAYS - 1 - i)).map((d) => ({ value: d, label: day(d, { weekday: 'short', day: 'numeric', month: 'short' }) }))]}
+          onChange={(v) => { setDate(v); setShown(PAGE) }}
+        />
         <span className="count num">{t('showing', { a: n(visible.length), b: n(rows.length) })}</span>
       </div>
 
@@ -80,22 +108,29 @@ export function CallList({ plan }) {
           </tbody>
         </table>
 
-        <ul className="callrows">
-          {visible.map((c) => (
-            <li key={c.id}>
-              <a className="callrow" href={`#/calls/${c.id}`}>
-                <Avatar pid={c.pid} />
-                <b style={{ fontWeight: 500 }}>{pick(parents[c.pid].call)} · {short(c.date)}</b>
-                <StatusPill status={c.status} />
-                <small className="num">
-                  {c.answered
-                    ? `${clock(c.time)} · ${dur(c.length)} · ${t('medicines')} ${n(dosesTaken(c))} ${t('of')} ${n(dosesDue(c))} · ${keptLabel(c)}`
-                    : `${clock(c.time)} · ${t('tries', { n: n(c.tries) })} · ${keptLabel(c)}`}
-                </small>
-              </a>
-            </li>
+        <div className="callrows">
+          {groups.map(([d, list]) => (
+            <section key={d} className="day-group">
+              <h2 className="day-h">{dayName(d)}</h2>
+              <ul>
+                {list.map((c) => (
+                  <li key={c.id}>
+                    <a className="callrow" href={`#/calls/${c.id}`}>
+                      <Avatar pid={c.pid} />
+                      <b>{pick(parents[c.pid].call)}</b>
+                      <StatusPill status={c.status} />
+                      <small className="num">
+                        {c.answered
+                          ? `${clock(c.time)} · ${dur(c.length)} · ${t('medicines')} ${n(dosesTaken(c))} ${t('of')} ${n(dosesDue(c))} · ${keptLabel(c)}`
+                          : `${clock(c.time)} · ${t('tries', { n: n(c.tries) })} · ${keptLabel(c)}`}
+                      </small>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
 
         <div className="more">
           <span className="num">{t('showing', { a: n(visible.length), b: n(rows.length) })}</span>
@@ -120,7 +155,11 @@ export function CallDetail({ id, plan }) {
   const [pos, setPos] = useState(-1)
   const [playing, setPlaying] = useState(false)
   const timer = useRef(null)
+  const nowRef = useRef(null)
   useEffect(() => { setPos(-1); setPlaying(false) }, [id])
+  useEffect(() => {
+    if (playing) nowRef.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [pos, playing])
   useEffect(() => {
     if (!playing) return
     timer.current = setTimeout(() => {
@@ -147,7 +186,7 @@ export function CallDetail({ id, plan }) {
 
   return (
     <div className="column">
-      <nav className="crumb" aria-label="Breadcrumb"><Icon.back /><a href="#/calls">{t('backToCalls')}</a></nav>
+      <nav className="crumb desk-only" aria-label={t('breadcrumb')}><Icon.back /><a href="#/calls">{t('backToCalls')}</a></nav>
       <header className="title">
         <div>
           <h1 className="page-title">{pick(p.call)} · {day(c.date)}</h1>
@@ -160,7 +199,7 @@ export function CallDetail({ id, plan }) {
 
       {c.answered && !kept && <p className="empty mt-l">{plan.retention ? t('recGone', { r: n(plan.retention) }) : t('recNone')}</p>}
       {kept && (
-        <div className="player" role="group" aria-label={t('play')}>
+        <div className="player dock" role="group" aria-label={t('play')}>
           <button className="btn primary" onClick={toggle} aria-pressed={playing}>
             {playing ? <Icon.pause /> : <Icon.play />}
             {playing ? t('pause') : pos >= lines.length ? t('replay') : t('play')}
@@ -178,14 +217,12 @@ export function CallDetail({ id, plan }) {
             {L.lang === 'en' && c.answered && <span className="meta">{t('translation')}</span>}
           </header>
           {c.answered ? (
-            <ol className={`lines${playing || (pos >= 0 && pos < lines.length) ? ' playing' : ''}`}>
+            <ol className={`bubbles detail${playing || (pos >= 0 && pos < lines.length) ? ' playing' : ''}`}>
               {lines.map((l, i) => (
-                <li key={i} className={`line${i === pos ? ' now' : ''}${i < pos ? ' done' : ''}`}>
-                  <span className={`speaker ${l.who}`}>{l.who === 'kk' ? t('kk') : pick(p.call)}</span>
-                  <div>
-                    <p className="bn" lang="bn">{l.bn}</p>
-                    {L.lang === 'en' && <p className="en">{l.en}</p>}
-                  </div>
+                <li key={i} ref={i === pos ? nowRef : null} className={`bubble ${l.who}${i === pos ? ' now' : ''}${i < pos ? ' done' : ''}`} aria-current={i === pos ? 'true' : undefined}>
+                  <span className="by">{l.who === 'kk' ? t('kk') : pick(p.call)}</span>
+                  <p className="bn" lang="bn">{l.bn}</p>
+                  {L.lang === 'en' && <p className="en">{l.en}</p>}
                 </li>
               ))}
             </ol>
@@ -245,7 +282,7 @@ export function CallDetail({ id, plan }) {
         </aside>
       </div>
 
-      <nav className="pager" aria-label={L.lang === 'bn' ? 'অন্য কল' : 'Other calls'}>
+      <nav className="pager" aria-label={t('otherCalls')}>
         {prev ? <a className="btn" href={`#/calls/${prev.id}`}><Icon.back />{t('previous')}</a> : <span />}
         {next ? <a className="btn" href={`#/calls/${next.id}`}>{t('next')}<Icon.chevron /></a> : <span />}
       </nav>

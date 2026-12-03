@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { TODAY, parents, parentIds, family, WHEN, CONCERN_TAGS, DIALECTS, SAMPLE_EN, VOICES, TONES, med } from './data.js'
+import { TODAY, WHEN, CONCERN_TAGS, DIALECTS, SAMPLE_EN, VOICES, TONES, med } from './data.js'
 import { strings, useLang } from './i18n.jsx'
 import { Avatar, Icon, PhoneLine } from './ui.jsx'
+import { useFamily } from './session.jsx'
 
 // a time of day as a select, so the options read in the page's numerals
 export function TimeSelect({ id, value, onChange, from, to, step = 30 }) {
@@ -56,11 +57,13 @@ export function VoicePicker({ value, onChange, idPrefix }) {
 const STEPS = ['stepMeds', 'stepSleepFood', 'stepHealth', 'stepCall', 'stepMessages']
 const DESC = { stepMeds: 'dMeds', stepSleepFood: 'dSleepFood', stepHealth: 'dHealth', stepCall: 'dCall', stepMessages: 'dMessages' }
 
-export default function Setup({ plan, setPlan }) {
+export default function Setup({ plan, setPlan, onDone }) {
+  const fam = useFamily()
+  const parentIds = fam.ids
   const L = useLang()
   const { t, pick, short, dur } = L
   const [draft, setDraft] = useState(plan)
-  const [pid, setPid] = useState('amma')
+  const [pid, setPid] = useState(fam.ids[0])
   const [step, setStep] = useState(0)
   const [status, setStatus] = useState(null)
   const [rec, setRec] = useState(null) // seconds recorded so far, or null when not recording
@@ -69,7 +72,7 @@ export default function Setup({ plan, setPlan }) {
   const moved = useRef(false)
 
   const P = draft.parents[pid]
-  const p = parents[pid]
+  const p = fam.who(pid)
   const key = STEPS[step]
   const perParent = key !== 'stepCall'
   const id = (k) => `setup-${pid}-${k}`
@@ -88,6 +91,7 @@ export default function Setup({ plan, setPlan }) {
     setDraft(next)
     setPlan(next)
     setStatus('saved')
+    onDone?.()
   }
 
   // move focus to the new step's heading, so keyboard and screen reader users land on it
@@ -111,10 +115,10 @@ export default function Setup({ plan, setPlan }) {
 
   const choose = (k) => { setPid(k); setRec(null); setPlaying(null) }
   const stopRec = () => {
-    editP({ messages: [...P.messages, { id: `${pid}-m${Date.now()}`, from: 'tanvir', date: TODAY, length: Math.max(1, rec), text: strings.newRecording }] })
+    editP({ messages: [...P.messages, { id: `${pid}-m${Date.now()}`, from: fam.sample ? 'tanvir' : 'me', date: fam.sample ? TODAY : new Date().toISOString().slice(0, 10), length: Math.max(1, rec), text: strings.newRecording }] })
     setRec(null)
   }
-  const fromName = (m) => pick(family.contacts.find((c) => c.id === m.from)?.name)
+  const fromName = (m) => (m.from === 'me' ? pick(fam.viewer.full) : pick(fam.contacts.find((c) => c.id === m.from)?.name) || pick(fam.viewer.full))
 
   return (
     <div className="column">
@@ -142,7 +146,7 @@ export default function Setup({ plan, setPlan }) {
               <div className="field mt">
                 <span className="field-label" id="for-who">{t('forWho')}</span>
                 <div className="segmented" role="group" aria-labelledby="for-who">
-                  {parentIds.map((k) => <button key={k} aria-pressed={pid === k} onClick={() => choose(k)}>{pick(parents[k].call)}</button>)}
+                  {parentIds.map((k) => <button key={k} aria-pressed={pid === k} onClick={() => choose(k)}>{pick(fam.who(k).call)}</button>)}
                 </div>
               </div>
               <div className="lane-head mt">
@@ -278,12 +282,12 @@ export default function Setup({ plan, setPlan }) {
             </>
           )}
 
-          <div className="set-foot wizard-foot">
+          <div className="set-foot wizard-foot thumb-foot">
             <span role="status">{status === 'saved' ? t('savedSetup') : status === 'dirty' ? t('unsaved') : ''}</span>
             <div className="actions">
               <button className="btn" onClick={() => setStep(step - 1)} disabled={step === 0}><Icon.back />{t('back')}</button>
               <button className="btn" onClick={() => setStep(step + 1)} disabled={step === STEPS.length - 1}>{t('nextStep')}<Icon.chevron /></button>
-              <button className="btn primary" onClick={save}>{t('save')}</button>
+              <button className="btn primary" onClick={save}>{t(onDone ? 'saveContinue' : 'save')}</button>
             </div>
           </div>
         </div>

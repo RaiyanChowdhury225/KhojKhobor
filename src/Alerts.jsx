@@ -1,12 +1,27 @@
 import { parents, callsFor } from './data.js'
 import { useLang } from './i18n.jsx'
 import { Avatar, Icon, kindOf } from './ui.jsx'
+import { useFamily } from './session.jsx'
+import { PhoneWaves } from './art.jsx'
 
 export default function Alerts({ alerts, setHandled, justHandled }) {
   const L = useLang()
   const { t, pick, n, day, clock, short } = L
   const open = alerts.filter((a) => a.open)
   const done = alerts.filter((a) => !a.open)
+  const fam = useFamily()
+  if (!fam.sample) {
+    return (
+      <div className="column">
+        <header className="title tight"><div><h1 className="page-title">{t('alerts')}</h1></div></header>
+        <div className="panel empty-state rise">
+          <PhoneWaves className="scene-small" />
+          <h2>{t('noAlertsTitle')}</h2>
+          <p>{t('noAlertsYet')}</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="column">
@@ -28,7 +43,7 @@ export default function Alerts({ alerts, setHandled, justHandled }) {
       {open.map((a) => {
         const recent = callsFor(a.pid).slice(-7)
         return (
-          <article key={a.id} className="panel alert">
+          <article key={a.id} className="panel alert rise" style={{ '--i': 1 }}>
             <div>
               <div className="lane-head" style={{ marginBottom: 8 }}>
                 <Avatar pid={a.pid} size="lg" />
@@ -38,14 +53,14 @@ export default function Alerts({ alerts, setHandled, justHandled }) {
                 </div>
               </div>
               <p className="body">{pick(a.detail)}</p>
-              <div className="mini-strip" aria-label={L.lang === 'bn' ? 'গত ৭ দিন' : 'Last 7 days'}>
+              <div className="mini-strip" aria-label={t('last7')}>
                 {recent.map((c) => <span key={c.id} className={`k-${kindOf(c)}`} title={short(c.date)} />)}
-                <em>{L.lang === 'bn' ? 'গত ৭ দিন' : 'Last 7 days'}</em>
+                <em>{t('last7')}</em>
               </div>
               <p className="sent">{pick(a.sent)}</p>
             </div>
             <div className="acts">
-              <a className="btn primary" href="tel:+8801700000000"><Icon.phone />{L.lang === 'bn' ? `${pick(parents[a.pid].call)}কে ফোন দিন` : `Call ${pick(parents[a.pid].call)}`}</a>
+              <a className="btn primary big" href="tel:+8801700000000"><Icon.phone />{t('callWho', { p: pick(parents[a.pid].call) })}</a>
               <a className="btn" href="tel:+8801800000000">{t('askRafiq')}</a>
               <a className="btn" href={`#/calls/${a.callId}`}>{t('seeCall')}</a>
               <button className="btn" onClick={() => setHandled(a.id, true)}>{t('markHandled')}</button>
